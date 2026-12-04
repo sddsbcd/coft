@@ -33,9 +33,12 @@ public final class Snapshot {
     public final int[] carId = new int[MAX_CARS];
     public final float[] x = new float[MAX_CARS];
     public final float[] z = new float[MAX_CARS];
+    /** 偏航 deg（与 RigBody 同单位）。 */
     public final float[] yaw = new float[MAX_CARS];
     public final float[] speed = new float[MAX_CARS];
+    /** 炮塔世界方位 deg。 */
     public final float[] turretYaw = new float[MAX_CARS];
+    /** 炮塔俯仰 deg。 */
     public final float[] turretPitch = new float[MAX_CARS];
 
     // ---- T5：第三条轴与姿态（车踩上地形之后，渲染才画得对） ----

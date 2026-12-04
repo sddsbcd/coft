@@ -116,8 +116,8 @@ public final class ContentShell {
             sb.append('\n');
             sb.append(String.format("[%d] %-8s x=%8.1f z=%8.1f v=%5.1f yaw=%6.1f turret=%6.1f/%5.1f hp=%3.0f%% %s",
                     snap.carId[i], carName(i), snap.x[i], snap.z[i], snap.speed[i],
-                    Math.toDegrees(snap.yaw[i]), Math.toDegrees(snap.turretYaw[i]),
-                    Math.toDegrees(snap.turretPitch[i]), snap.hpFrac[i] * 100f,
+                    snap.yaw[i], snap.turretYaw[i],
+                    snap.turretPitch[i], snap.hpFrac[i] * 100f,
                     snap.alive[i] != 0 ? "alive" : "dead"));
         }
         return sb.toString();
