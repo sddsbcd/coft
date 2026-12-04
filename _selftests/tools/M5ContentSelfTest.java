@@ -112,12 +112,20 @@ public final class M5ContentSelfTest {
         w.body(1).z = 25f;
         pump(w, 39);
         shell.fire(0, 0f, 0f);
+        // 事件只在命中当步保留；逐步推进并在命中步抓取，不能 90 步后才读。
+        String eventText = "";
+        for (int i = 0; i < 90; i++) {
+            pump(w, w.step() + 1);
+            shell.refresh();
+            if (shell.snapshot().events > 0) {
+                eventText = shell.eventsText();
+                break;
+            }
+        }
         pump(w, 90);
         boolean ok = w.firedShots() == 1 && w.shellImpacts() == 1 && w.hitsSubmitted() == 1
                 && w.craterVersion() >= 1;
-        shell.refresh();
-        ok &= shell.snapshot().events >= 1;
-        ok &= shell.eventsText().contains("PENETRATED");
+        ok &= eventText.contains("PENETRATED");
         w.stop();
         return ok;
     }
@@ -154,10 +162,15 @@ public final class M5ContentSelfTest {
         w.body(1).z = 25f;
         pump(w, 39);
         shell.fire(0, 0f, 0f);
+        String e1 = "";
+        for (int i = 0; i < 90; i++) {
+            pump(w, w.step() + 1);
+            shell.refresh();
+            if (shell.snapshot().events > 0) { e1 = shell.eventsText(); break; }
+        }
         pump(w, 90);
         shell.refresh();
         String p1 = shell.panel();
-        String e1 = shell.eventsText();
         boolean ok = shell.snapshot().step > 0 && shell.snapshot().cars == 2;
         ok &= p1.contains("[0]") && p1.contains("MBT") && p1.contains("Target");
         ok &= p1.contains("step=") && p1.contains("craterV=");
