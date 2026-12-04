@@ -31,9 +31,12 @@ public final class Manifest {
     public static final String HEIGHTMAP = "heightmap";
     public static final String META = "meta";
     public static final String VISUAL = "visual";
+    /** 人物包：骨架/护甲模型与武器。 */
+    public static final String MODEL = "model";
+    public static final String WEAPON = "weapon";
 
     private static final List<String> KNOWN = Arrays.asList(
-            ID, NAME, KIND, BODY, RIG, HEIGHTMAP, META, VISUAL);
+            ID, NAME, KIND, BODY, RIG, HEIGHTMAP, META, VISUAL, MODEL, WEAPON);
 
     private final Path file;
     private final Map<String, String> kv = new LinkedHashMap<String, String>();

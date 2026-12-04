@@ -1,8 +1,12 @@
 package coft.app;
 
 import coft.content.ContentStore;
+import coft.content.Manifest;
 import coft.content.Package;
 import coft.content.PkgKind;
+import coft.character.CharacterRig;
+import coft.character.CharacterModel;
+import coft.character.WeaponRig;
 import coft.loop.Hub;
 import coft.loop.PhysicsWorker;
 import coft.sim.Ground;
@@ -53,8 +57,59 @@ public final class Main {
         }
         Path pack = vehiclePkg != null ? vehiclePkg.root : vehicleDir;
 
+        CharacterRig characterRig = null;
+        CharacterModel characterModel = null;
+        WeaponRig weaponRig = null;
+        ContentStore.Entry charEntry = report.find(PkgKind.CHARACTER, "human_standard");
+        if (charEntry == null) {
+            for (ContentStore.Entry e : report.entries) {
+                if (e.pkg.kind == PkgKind.CHARACTER && e.pkg.rig != null) { charEntry = e; break; }
+            }
+        }
+        if (charEntry != null && charEntry.pkg.rig != null) {
+            try {
+                characterRig = CharacterRig.parse(java.nio.file.Files.readString(charEntry.pkg.rig));
+                Manifest cm = Manifest.find(charEntry.pkg.root);
+                String modelRel = cm == null ? null : cm.get(Manifest.MODEL);
+                String weaponRel = cm == null ? null : cm.get(Manifest.WEAPON);
+                java.nio.file.Path modelFile = modelRel != null && !modelRel.isBlank()
+                        ? charEntry.pkg.root.resolve(modelRel).normalize()
+                        : charEntry.pkg.root.resolve("model.rig");
+                if (java.nio.file.Files.isRegularFile(modelFile)) {
+                    characterModel = CharacterModel.parse(java.nio.file.Files.readString(modelFile));
+                }
+                java.nio.file.Path weaponFile = null;
+                String weaponId = weaponRel != null && !weaponRel.isBlank() ? weaponRel : "test_rifle";
+                java.nio.file.Path wp = charEntry.pkg.root.resolve(weaponId).normalize();
+                if (java.nio.file.Files.isRegularFile(wp)) {
+                    weaponFile = wp;
+                } else {
+                    java.nio.file.Path wp2 = charEntry.pkg.root.resolve("weapons/" + weaponId + ".rig").normalize();
+                    if (java.nio.file.Files.isRegularFile(wp2)) weaponFile = wp2;
+                }
+                if (weaponFile != null) {
+                    weaponRig = WeaponRig.parse(weaponId, java.nio.file.Files.readString(weaponFile));
+                }
+                System.out.println("COFT character: character/" + charEntry.pkg.id
+                        + " rig=" + charEntry.pkg.rig.getFileName()
+                        + " model=" + (characterModel != null)
+                        + " weapon=" + (weaponRig != null));
+            } catch (Exception e) {
+                System.out.println("COFT character fallback: " + e.getMessage());
+            }
+        } else {
+            System.out.println("COFT character fallback: 未找到人物包 character/human_standard");
+        }
+        if (characterRig == null) {
+            characterRig = CharacterRig.defaultInstance();
+            System.out.println("COFT character: 内置默认（包缺省）");
+        }
+        if (characterModel == null) characterModel = CharacterModel.defaultInstance();
+        if (weaponRig == null) weaponRig = WeaponRig.defaultInstance();
+
         Hub hub = new Hub();
-        PhysicsWorker worker = PhysicsWorker.fromVehiclePack(hub, pack, 1, Ground.source());
+        PhysicsWorker worker = PhysicsWorker.fromVehiclePack(hub, pack, 1, Ground.source(),
+                characterRig, characterModel, weaponRig);
         if (!Boolean.getBoolean("coft.allowDefaults")) {
             for (int i = 0; i < worker.carCount(); i++) {
                 var r = worker.rig(i);

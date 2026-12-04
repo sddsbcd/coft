@@ -20,7 +20,14 @@ public final class WeaponRig {
 
     public static final String DEFAULT_ID = "test_rifle";
 
-    public static final WeaponRig DEFAULT = loadDefault();
+    /** 惰性默认：类初始化不读盘；只有显式请求缺省时才加载。 */
+    public static WeaponRig defaultInstance() {
+        return DefaultHolder.INSTANCE;
+    }
+
+    private static final class DefaultHolder {
+        static final WeaponRig INSTANCE = loadDefault();
+    }
 
     public final String id;
     public final String name;

@@ -11,6 +11,9 @@ import coft.character.CharacterHit;
 import coft.character.CharacterAI;
 import coft.character.CharacterSpec;
 import coft.character.CharacterGait;
+import coft.character.CharacterRig;
+import coft.character.CharacterModel;
+import coft.character.WeaponRig;
 import coft.character.CharacterUnit;
 import coft.character.CharacterWorld;
 import coft.character.PlayerRagdoll;
@@ -257,6 +260,19 @@ public final class PhysicsWorker {
 
     /** 带载具包支撑点的构造；pack=null 时保持均匀轮位。 */
     public PhysicsWorker(Hub hub, RigSpec[] rigs, GroundHeight ground, coft.sim.SuspensionPack pack) {
+        this(hub, rigs, ground, pack, CharacterRig.defaultInstance());
+    }
+
+    /** 正式入口：人物包由内容层注入，物理不再自己加载默认人物包。 */
+    public PhysicsWorker(Hub hub, RigSpec[] rigs, GroundHeight ground,
+                         coft.sim.SuspensionPack pack, CharacterRig characterRig) {
+        this(hub, rigs, ground, pack, characterRig, CharacterModel.defaultInstance(), WeaponRig.defaultInstance());
+    }
+
+    /** 人物包完整注入：rig + model + weapon。 */
+    public PhysicsWorker(Hub hub, RigSpec[] rigs, GroundHeight ground,
+                         coft.sim.SuspensionPack pack, CharacterRig characterRig,
+                         CharacterModel characterModel, WeaponRig weaponRig) {
         if (hub == null || rigs == null) {
             throw new IllegalArgumentException("hub / rigs 不许为空");
         }
@@ -268,9 +284,9 @@ public final class PhysicsWorker {
         }
         this.hub = hub;
         this.ground = ground;
-        this.chars = new CharacterWorld(CharacterSpec.STANDARD);
-        this.charGait = new CharacterGait(chars);
-        this.playerBody = new PlayerRagdoll(chars.breakage());
+        this.chars = new CharacterWorld(CharacterSpec.fromRig(characterRig), characterRig, characterModel);
+        this.charGait = new CharacterGait(chars, weaponRig);
+        this.playerBody = new PlayerRagdoll(characterRig, characterModel, weaponRig, chars.breakage());
         this.playerBody.reset(0f, 0f, 0f);
         this.charAI = new CharacterAI(chars, charGait, playerBody);
         this.charUnit = new CharacterUnit(chars, charGait, charAI);
@@ -432,6 +448,19 @@ public final class PhysicsWorker {
 
     /** 指定地面源（测试地图用）；其余与默认载具包加载一致。 */
     public static PhysicsWorker fromVehiclePack(Hub hub, java.nio.file.Path dir, int carCount, GroundHeight ground) {
+        return fromVehiclePack(hub, dir, carCount, ground, CharacterRig.defaultInstance());
+    }
+
+    /** 正式入口：人物包显式注入。 */
+    public static PhysicsWorker fromVehiclePack(Hub hub, java.nio.file.Path dir, int carCount,
+                                                 GroundHeight ground, CharacterRig characterRig) {
+        return fromVehiclePack(hub, dir, carCount, ground, characterRig, CharacterModel.defaultInstance(), WeaponRig.defaultInstance());
+    }
+
+    /** 人物包完整注入。 */
+    public static PhysicsWorker fromVehiclePack(Hub hub, java.nio.file.Path dir, int carCount,
+                                                 GroundHeight ground, CharacterRig characterRig,
+                                                 CharacterModel characterModel, WeaponRig weaponRig) {
         try {
             String rigText = java.nio.file.Files.readString(dir.resolve("vehicle.rig"));
             RigSpec[] rs = new RigSpec[carCount];
@@ -443,7 +472,7 @@ public final class PhysicsWorker {
             if (java.nio.file.Files.isRegularFile(susp)) {
                 pack = coft.sim.SuspensionPack.load(susp);
             }
-            PhysicsWorker w = new PhysicsWorker(hub, rs, ground, pack);
+            PhysicsWorker w = new PhysicsWorker(hub, rs, ground, pack, characterRig, characterModel, weaponRig);
             java.nio.file.Path hull = dir.resolve("collision_hull.obj");
             if (java.nio.file.Files.isRegularFile(hull)) {
                 coft.sim.VehicleMeshPack mesh = coft.sim.VehicleMeshPack.load(dir);

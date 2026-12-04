@@ -39,7 +39,14 @@ public final class CharacterModel {
 
     static final String[] REQUIRED_MARKERS = {"grip_l", "grip_r", "foot_l", "foot_r"};
 
-    public static final CharacterModel DEFAULT = loadDefault();
+    /** 惰性默认：类初始化不读盘；只有显式请求缺省时才加载。 */
+    public static CharacterModel defaultInstance() {
+        return DefaultHolder.INSTANCE;
+    }
+
+    private static final class DefaultHolder {
+        static final CharacterModel INSTANCE = loadDefault();
+    }
 
     public final String name;
 

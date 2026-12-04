@@ -84,7 +84,7 @@ public final class PlayerRagdoll {
     private final boolean[] balanceSwing = new boolean[2];
 
     /** 武器挂点：右手握把反推武器原点，给出枪口与左手把位。 */
-    private final WeaponMount weaponMount = new WeaponMount(WeaponRig.DEFAULT);
+    private final WeaponMount weaponMount;
 
     /** 当前姿态与上一次求解的姿态，渲染插值用。 */
     private final float[] pose = new float[POSE_POINTS * 3];
@@ -120,6 +120,7 @@ public final class PlayerRagdoll {
 
     /** 人物包：几何、命中体积、肢体耐久、护甲、质量、总生命。 */
     private final CharacterRig rig;
+    private final CharacterModel model;
     private float hp;
     /** 玩家自己的权威肢体账（单实体，id 固定 0）；门槛来自人物包。 */
     private final WoundState wounds;
@@ -136,7 +137,7 @@ public final class PlayerRagdoll {
     private final Breakage breakage;
 
     public PlayerRagdoll() {
-        this(CharacterRig.DEFAULT, new Breakage());
+        this(CharacterRig.defaultInstance(), new Breakage());
     }
 
     public PlayerRagdoll(CharacterRig rig) {
@@ -144,11 +145,21 @@ public final class PlayerRagdoll {
     }
 
     public PlayerRagdoll(Breakage breakage) {
-        this(CharacterRig.DEFAULT, breakage);
+        this(CharacterRig.defaultInstance(), breakage);
     }
 
     public PlayerRagdoll(CharacterRig rig, Breakage breakage) {
+        this(rig, CharacterModel.defaultInstance(), WeaponRig.defaultInstance(), breakage);
+    }
+
+    /** 正式入口：人物包三项数据显式注入。 */
+    public PlayerRagdoll(CharacterRig rig, CharacterModel model, WeaponRig weapon, Breakage breakage) {
+        if (rig == null || model == null || weapon == null) {
+            throw new IllegalArgumentException("人物包/模型包/武器包不许为空");
+        }
         this.rig = rig;
+        this.model = model;
+        this.weaponMount = new WeaponMount(weapon);
         this.breakage = breakage;
         this.hp = rig.maxHp;
         this.wounds = new WoundState(1, rig.woundedAt, rig.disabledAt);
@@ -446,7 +457,7 @@ public final class PlayerRagdoll {
             return;
         }
         int limb = limbOf(part);
-        float armor = CharacterModel.DEFAULT.armorNsForLimb(limb);
+        float armor = model.armorNsForLimb(limb);
         if (armor < 0f) {
             armor = 0f;
         }
@@ -466,7 +477,7 @@ public final class PlayerRagdoll {
         }
         int limb = limbOf(part);
         float armor = 0f;
-        CharacterModel model = CharacterModel.DEFAULT;
+        CharacterModel model = this.model;
         int plate = model.plateHit(limb, ox, oy, oz, dx, dy, dz, maxDist + 0.3f,
                 x(), groundAt(x(), z()), z(), yaw(), 1f, plateTmp);
         if (plate >= 0) {

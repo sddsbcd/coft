@@ -33,7 +33,14 @@ public final class CharacterRig {
     /** 默认包 id；找不到包时退回内置标准人类并告警。 */
     public static final String DEFAULT_PACK = "human_standard";
 
-    public static final CharacterRig DEFAULT = loadDefault();
+    /** 惰性默认：类初始化不读盘；只有显式请求缺省时才加载。 */
+    public static CharacterRig defaultInstance() {
+        return DefaultHolder.INSTANCE;
+    }
+
+    private static final class DefaultHolder {
+        static final CharacterRig INSTANCE = loadDefault();
+    }
 
     public final String name;
 

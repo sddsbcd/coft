@@ -79,7 +79,7 @@ public final class CharacterGait {
     private final float[] aimPitch;
     private final UpperBodyPoseTable upper;
     private final float[] arms = new float[UpperBodyPoseTable.FLOATS_PER_ENTRY];
-    private final WeaponMount weapon = new WeaponMount(WeaponRig.DEFAULT);
+    private final WeaponMount weapon;
     private final float[] muzzleOut = new float[3];
 
     /** 回滚/读档后让所有角色的脚重新落到当前根节点上（表现层，不影响权威）。 */
@@ -89,9 +89,15 @@ public final class CharacterGait {
     }
 
     public CharacterGait(CharacterWorld world) {
+        this(world, WeaponRig.defaultInstance());
+    }
+
+    /** 正式入口：武器包由人物包注入。 */
+    public CharacterGait(CharacterWorld world, WeaponRig weaponRig) {
         if (world == null) {
             throw new IllegalArgumentException("角色世界不许为空");
         }
+        this.weapon = new WeaponMount(weaponRig);
         this.world = world;
         this.capacity = world.capacity();
         this.mode = new byte[capacity];

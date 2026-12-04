@@ -33,8 +33,9 @@ public final class CharacterWorld {
     private static final float MAX_SPEED = PhysicsCfg.CHARACTER_MAX_SPEED;
 
     private final CharacterSpec spec;
-    /** 人物包：血量和每肢体能量门槛。以后可按实体换包，现在全员用默认包。 */
+    /** 人物包：血量/肢体阈值 + 骨架/护甲/命中体。 */
     private final CharacterRig rig;
+    private final CharacterModel model;
     /** 权威层肢体伤情；表现层只读。 */
     private final float[] plateTmp = new float[1];
     private final WoundState wounds;
@@ -81,18 +82,31 @@ public final class CharacterWorld {
     private long digest = 0x9E3779B97F4A7C15L;
 
     public CharacterWorld(CharacterSpec spec) {
-        this(spec, CAPACITY);
+        this(spec, CharacterRig.defaultInstance(), CharacterModel.defaultInstance(), CAPACITY);
     }
 
     public CharacterWorld(CharacterSpec spec, int capacity) {
+        this(spec, CharacterRig.defaultInstance(), CharacterModel.defaultInstance(), capacity);
+    }
+
+    /** 正式入口：由内容层/载具入口注入人物包，不再在 CharacterWorld 里自己找默认包。 */
+    public CharacterWorld(CharacterSpec spec, CharacterRig rig, CharacterModel model) {
+        this(spec, rig, model, CAPACITY);
+    }
+
+    public CharacterWorld(CharacterSpec spec, CharacterRig rig, CharacterModel model, int capacity) {
         if (spec == null) {
             throw new IllegalArgumentException("角色规格不许为空");
+        }
+        if (rig == null || model == null) {
+            throw new IllegalArgumentException("人物包不许为空");
         }
         if (capacity <= 0) {
             throw new IllegalArgumentException("容量必须为正");
         }
         this.spec = spec;
-        this.rig = CharacterRig.DEFAULT;
+        this.rig = rig;
+        this.model = model;
         this.wounds = new WoundState(capacity, rig.woundedAt, rig.disabledAt);
         this.capacity = capacity;
         this.x = new float[capacity];
@@ -278,6 +292,10 @@ public final class CharacterWorld {
         return rig;
     }
 
+    public CharacterModel model() {
+        return model;
+    }
+
     public WoundState wounds() {
         return wounds;
     }
@@ -292,7 +310,7 @@ public final class CharacterWorld {
      * 只改事实（血量/伤情/生死），不做血腥表现。
      */
     public boolean damageLimb(int id, int limb, float impulseNs) {
-        float armor = CharacterModel.DEFAULT.armorNsForLimb(limb);
+        float armor = model.armorNsForLimb(limb);
         if (armor < 0f) {
             armor = 0f;
         }
@@ -389,9 +407,9 @@ public final class CharacterWorld {
         } else {
             return false;
         }
-        int plate = CharacterModel.DEFAULT.plateHit(limb, ox, oy, oz, dx, dy, dz, maxDist,
+        int plate = model.plateHit(limb, ox, oy, oz, dx, dy, dz, maxDist,
                 x[id], y[id], z[id], yawDeg[id], CharacterSpec.stanceScale(stance[id]), plateTmp);
-        float armor = plate >= 0 ? CharacterModel.DEFAULT.plateArmorNs(plate) : 0f;
+        float armor = plate >= 0 ? model.plateArmorNs(plate) : 0f;
         float n = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         float ux = n > 1e-5f ? dx / n : 0f;
         float uy = n > 1e-5f ? dy / n : 0f;

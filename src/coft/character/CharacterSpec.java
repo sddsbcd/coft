@@ -19,11 +19,17 @@ public final class CharacterSpec {
     /** 卧姿。 */
     public static final int PRONE = 2;
 
-    /** 标准成年男性：尺寸来自 config/human.json。 */
-    public static final CharacterSpec STANDARD = buildStandard();
+    /** 标准成年男性：仅在显式请求时加载默认人物包，避免类初始化偷偷读盘。 */
+    public static CharacterSpec standard() {
+        return StandardHolder.INSTANCE;
+    }
 
-    private static CharacterSpec buildStandard() {
-        CharacterRig r = CharacterRig.DEFAULT;
+    private static final class StandardHolder {
+        static final CharacterSpec INSTANCE = fromRig(CharacterRig.defaultInstance());
+    }
+
+    /** 由已加载的人物包生成权威体型/胶囊，不再依赖全局默认包。 */
+    public static CharacterSpec fromRig(CharacterRig r) {
         return new CharacterSpec(r.height, r.bodyRadius, r.eyeHeight,
                 r.capPart, r.capSx, r.capSz, r.capY0, r.capY1, r.capR);
     }
