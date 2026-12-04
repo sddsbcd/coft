@@ -277,9 +277,10 @@ public final class T6FireSelfTest {
         PhysicsWorker w = worker(hub, BASE_RIG, 2);  // 窄车目标：半宽 1.5m，击发时偏 >2m 必脱靶
         putAt(w, 1, 0f, 25f);
         pump(w, 9);
-        aimAt(hub, 10, 0, 17.2f, 0f);      // 期望方位 17.2°，伺服 24°/s
+        float az = (float) Math.toRadians(17.2f);
+        aimAt(hub, 10, 0, az, 0f);          // Command 契约为弧度；期望方位 17.2°，伺服 24°/s
         pump(w, 39);
-        fireAt(hub, 40, 0, 17.2f, 0f);     // 30 步（0.5s）后击发 → 炮塔还没转到
+        fireAt(hub, 40, 0, az, 0f);         // 30 步（0.5s）后击发 → 炮塔还没转到
         // 击发瞬间快照必须在继续推进前读（pumpTo 不能回退）
         Snapshot s = new Snapshot();
         pump(w, 41);
