@@ -30,14 +30,16 @@ Main
 ### 2. PhysicsWorker
 
 - `fromVehiclePack()` 直接读目录里的 `vehicle.rig`、`suspension.json`、碰撞 OBJ；不经过 `ContentStore`。
-- 内部持有 `CharacterWorld(CharacterSpec.STANDARD)`、`PlayerRagdoll`、`Chassis`、`GunMount`、`DamageModel`、`UnitRunner`。
+- 内部持有 `CharacterWorld`、`PlayerRagdoll`、`Chassis`、`GunMount`、`DamageModel`、`UnitRunner`。
+- 正式入口已接受 `CharacterRig/CharacterModel/WeaponRig` 注入；旧 4/5 参构造器保留惰性默认回退。
 - `UnitRunner` 已修复：调度停顿只影响耗时采样，不再跳过整步物理。
 
 ### 3. CharacterWorld
 
-- `CharacterWorld` 的构造器直接绑定 `CharacterRig.DEFAULT`。
-- `CharacterRig.DEFAULT` 是静态单例，按 `-Dcoft.character` / 当前目录 `characters/<id>` 查找，缺包回退内置标准人类。
-- 因此**人物包没有通过 ContentStore 注入正式物理链路**；当前人物数据源仍是静态默认加载路径。
+- 正式入口 `Main` 从 `ContentStore` 选 `character/human_standard`，读取清单的 `rig/model/weapon`。
+- `PhysicsWorker → CharacterWorld / PlayerRagdoll / CharacterGait` 全部接收注入的 rig/model/weapon。
+- `CharacterRig/CharacterModel/WeaponRig` 的默认包改为**惰性**加载；正常包路径下不再提前读默认文件，缺包/坏包才显式回退并告警。
+- 已验证 `COFT character: character/human_standard rig=character.rig model=true weapon=true`，且不再出现默认 `character.rig/model.rig/test_rifle.rig` 的启动期隐式加载日志。
 
 ### 4. Snapshot
 
@@ -65,9 +67,9 @@ Main
 
 按依赖顺序：
 
-1. **人物包正式注入（P0）**
-   - `PhysicsWorker`/`CharacterWorld` 接受由 `ContentStore` 选出的 `CharacterRig`，删除构造器内 `CharacterRig.DEFAULT` 的隐式依赖。
-   - `Main` 选 `character` 包；缺包时明确报错或显式允许 fallback。
+1. **人物包正式注入（P0，已完成）**
+   - `PhysicsWorker`/`CharacterWorld`/`PlayerRagdoll`/`CharacterGait` 接受由 `ContentStore` 选出的 rig/model/weapon。
+   - `Main` 选 `character/human_standard`；缺包时显式回退并告警。
 
 2. **T-90 正式载具包（P0/P1）**
    - 要么补齐 `vehicle.rig + suspension + collision + body` 并放进 `vehicles/`；
