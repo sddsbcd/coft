@@ -92,7 +92,10 @@ public final class DebugServer {
                 hub.submit(Command.BRAKE, car, clamp(in.brake), 0f);
                 hub.submit(Command.STEER, car, clamp(in.steer), 0f);
                 // 调试输入是相对车体炮塔角；命令接口是世界方位。
-                hub.submit(Command.AIM, car, wrap180(b.yaw + in.turret), in.elev);
+                // 调试输入是度；Command 契约是弧度。
+                hub.submit(Command.AIM, car,
+                        (float) Math.toRadians(wrap180(b.yaw + in.turret)),
+                        (float) Math.toRadians(in.elev));
                 next += TICK_NS;
                 if (next < now) next = now + TICK_NS;   // 落后就丢时间，不把控制步长灌大
             } else {

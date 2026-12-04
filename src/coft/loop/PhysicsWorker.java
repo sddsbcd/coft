@@ -608,8 +608,10 @@ public final class PhysicsWorker {
                     break;
                 }
                 {
-                    // b/c 是世界系期望指向；伺服内部做底盘偏航补正，自己存"世界方位"
-                    guns[car].aimWorld(bodies[car].yaw, c.b, c.c);
+                    // Command 契约是弧度；GunMount.aimWorld 的接口是度，只在这里换算一次。
+                    // b/c 是世界系期望指向；伺服内部做底盘偏航补正，自己存"世界方位"。
+                    guns[car].aimWorld(bodies[car].yaw,
+                            (float) Math.toDegrees(c.b), (float) Math.toDegrees(c.c));
                     if (c.kind == Command.FIRE) {
                         fireIfReady(car, atStep);  // 膛内有弹即击发（方向 = 击发时实际指向）
                     }

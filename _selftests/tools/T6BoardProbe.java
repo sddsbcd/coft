@@ -96,9 +96,9 @@ public final class T6BoardProbe {
                 new RigSpec[]{RigParser.parse(SHOOTER_RIG)},
                 GroundHeight.FLAT);
         pump(w, 9);
-        hub.commands().push(10L, Command.AIM, 0, 0f, cmdEl);     // 先转炮（el 单位=度）
+        hub.commands().push(10L, Command.AIM, 0, 0f, (float) Math.toRadians(cmdEl)); // Command 契约为弧度
         pump(w, 100);                                            // 90 步 = 0.9s，俯仰 10°/s 够转到位
-        hub.commands().push(101L, Command.FIRE, 0, 0f, cmdEl);   // 再开火（方向=击发时实际指向）
+        hub.commands().push(101L, Command.FIRE, 0, 0f, (float) Math.toRadians(cmdEl)); // Command 契约为弧度
         pump(w, 105);                                            // 101 步击发，105 步弹飞入板阵（60m/s）
 
         Object[] guns = (Object[]) rf(w, "guns");
