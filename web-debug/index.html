@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta http-equiv="Expires" content="0"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>COFT · T-34 Debug View</title>
+<style>
+  * { box-sizing: border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0b0f14; color:#d8e2ee;
+    font:12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  #hud { position:fixed; top:10px; left:10px; min-width:240px; padding:10px 12px;
+    background:rgba(7,12,18,.78); border:1px solid #243446; border-radius:8px;
+    backdrop-filter: blur(6px); pointer-events:none; white-space:pre; }
+  #hud b { color:#7fd1ff; font-weight:600; }
+  #hud .ok { color:#7bf1a8; } #hud .warn { color:#ffd166; }
+  #hint { position:fixed; left:10px; bottom:10px; right:10px; color:#8fa4b8;
+    background:rgba(7,12,18,.72); border-radius:8px; padding:8px 10px; pointer-events:none; }
+  #bar { position:fixed; top:10px; right:10px; display:flex; gap:6px; flex-wrap:wrap;
+    justify-content:flex-end; max-width:46vw; }
+  #bar button { background:#10202e; color:#cfe8ff; border:1px solid #2c4a63;
+    border-radius:7px; padding:8px 10px; font:12px ui-monospace,monospace; }
+  #bar button:active { background:#1b3a52; }
+  #bChainFloat { position:fixed; left:50%; top:10px; transform:translateX(-50%); z-index:6; display:block;
+    background:#103b2b; color:#8dffbd; border:1px solid #2c8b60; border-radius:7px;
+    padding:8px 12px; font:12px ui-monospace,monospace; cursor:pointer; }
+  #bChainFloat:active { background:#1b6b48; }
+  #msg { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#9fb3c8; background:#0b0f14; font-size:14px; }
+  #hint { bottom:118px; }
+  #pad, #tpad { position:fixed; bottom:12px; display:grid; gap:8px; z-index:5; touch-action:none; }
+  #pad { left:12px; grid-template-columns:repeat(3,48px); grid-template-rows:repeat(3,44px); }
+  #tpad { right:12px; grid-template-columns:repeat(2,48px); grid-template-rows:repeat(2,44px); }
+  #pad button, #tpad button { background:rgba(16,32,46,.88); color:#cfe8ff;
+    border:1px solid #2c4a63; border-radius:9px; font:14px ui-monospace,monospace;
+    touch-action:none; user-select:none; -webkit-user-select:none; }
+  #pad button:active, #tpad button:active { background:#1b3a52; }
+  #pad .blank { visibility:hidden; }
+  @media (max-width:520px){ #hud{font-size:11px;min-width:210px} #hint{font-size:10px;bottom:156px} }
+</style>
+</head>
+<body>
+<div id="msg">加载 T-34 网格…</div>
+<div id="hud"></div>
+<div id="bar">
+  <button id="bModel">T-90</button>
+  <button id="bMap">测试地图</button>
+  <button id="bChain">履带形变</button>
+  <button id="bArmor">装甲</button>
+  <button id="bParts">部件</button>
+  <button id="bSpin">转炮塔</button>
+  <button id="bGunUp">炮口↑</button>
+  <button id="bGunDown">炮口↓</button>
+  <button id="bFire">开火</button>
+  <button id="bWire">线框</button>
+  <button id="bHud">HUD</button>
+  <button id="bViewDots">视角点</button>
+  <button id="bSusp">悬挂点</button>
+  <button id="bFollow">跟随</button>
+  <button id="bPhys">物理</button>
+  <select id="viewSel" title="视角">
+    <option value="0">自由视角</option>
+  </select>
+  <button id="bResetTop">复位</button>
+</div>
+<div id="viewEdit" style="position:fixed;left:12px;bottom:190px;z-index:6;display:none;background:rgba(11,15,20,.9);border:1px solid #2c4a63;border-radius:8px;padding:6px;gap:4px;grid-template-columns:repeat(5,auto)">
+  <button data-vadj="x-">X-</button><button data-vadj="x+">X+</button>
+  <button data-vadj="y-">Y-</button><button data-vadj="y+">Y+</button>
+  <button data-vadj="z-">Z-</button><button data-vadj="z+">Z+</button>
+  <button data-vadj="yaw-">Yaw-</button><button data-vadj="yaw+">Yaw+</button>
+  <button data-vadj="pitch-">Pitch-</button><button data-vadj="pitch+">Pitch+</button>
+</div>
+<div id="suspEdit" style="position:fixed;left:12px;bottom:250px;z-index:6;display:none;background:rgba(11,15,20,.92);border:1px solid #2c4a63;border-radius:8px;padding:6px;gap:4px;grid-template-columns:repeat(5,auto)">
+  <select id="suspSel" style="grid-column:span 2"><option value="-1">全体</option></select>
+  <button data-sadj="x-">X-</button><button data-sadj="x+">X+</button>
+  <button data-sadj="y-">Y-</button><button data-sadj="y+">Y+</button>
+  <button data-sadj="z-">Z-</button><button data-sadj="z+">Z+</button>
+  <button data-sadj="gapx-">间距X-</button><button data-sadj="gapx+">间距X+</button>
+  <button data-sadj="gapz-">间距Z-</button><button data-sadj="gapz+">间距Z+</button>
+</div>
+<button id="bChainFloat" title="原履带地形形变 (L)">履带形变</button>
+<div id="hint">拖动旋转 · 滚轮/双指缩放 · 方向键驾驶 · Q/E 炮塔 · PageUp/PageDown 炮口 · 视角微调面板 · 1/2/3/4 视角 · M 视角标点 · R 后坐 · C 跟随 · 物理 切物理/运动学 · A 装甲 · P 部件 · T 自动转塔 · F 开火 · W 线框 · H HUD · X 复位</div>
+<div id="pad" aria-label="驾驶">
+  <button class="blank"></button><button data-key="ArrowUp">▲</button><button class="blank"></button>
+  <button data-key="ArrowLeft">◀</button><button data-key="Space">刹</button><button data-key="ArrowRight">▶</button>
+  <button class="blank"></button><button data-key="ArrowDown">▼</button><button class="blank"></button>
+</div>
+<div id="tpad" aria-label="炮塔">
+  <button data-key="KeyQ">塔◀</button><button data-key="KeyE">塔▶</button>
+  <button data-key="ShiftLeft">加速</button><button class="blank"></button>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OBJLoader.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="viewer.js?v=99"></script>
+</body>
+</html>

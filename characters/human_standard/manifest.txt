@@ -1,0 +1,7 @@
+# 人物包清单：和坦克包同一套规矩
+kind = character
+id = human_standard
+name = 标准成年人类
+rig = character.rig
+model = model.rig
+weapon = test_rifle

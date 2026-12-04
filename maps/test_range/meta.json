@@ -1,0 +1,27 @@
+{
+  "format": "coft-terrain-v1",
+  "seed": 1337,
+  "worldSizeM": 512.0,
+  "originM": [
+    -256.0,
+    -256.0
+  ],
+  "heightmap": {
+    "file": "heightmap.png",
+    "res": 257,
+    "minHeightM": -12.326983197684623,
+    "maxHeightM": 30.821486694897345,
+    "stepM": 2.0
+  },
+  "visual": {
+    "file": "terrain.obj",
+    "segments": 128,
+    "tris": 32768
+  },
+  "spawn": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "notes": "heightmap rows are +Z, cols are +X; height = min + (pixel/65535)*(max-min)"
+}

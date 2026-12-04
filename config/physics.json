@@ -1,0 +1,11 @@
+{
+  "tick_hz": 60,
+  "gravity": 9.81,
+  "character": {
+    "accel": 24.0,
+    "max_speed": 7.0,
+    "ground_snap": 0.25,
+    "step_max": 0.35,
+    "jump_speed": 4.6
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "car_hit": {
+    "radius_pad": 0.55,
+    "min_speed": 1.5,
+    "max_height_diff": 2.5,
+    "cooldown_steps": 12,
+    "shove_factor": 0.55,
+    "impulse_scale": 0.0008
+  },
+  "ragdoll": {
+    "impulse_ns": 3.0,
+    "car_min_speed": 2.0,
+    "car_speed_factor": 0.7,
+    "car_up_speed": 1.8
+  },
+  "breakage": {
+    "max": 96,
+    "contact_s": 0.002, "flesh_density": 600, "plate_density": 2000,
+    "plate_break_factor": 2.5
+  }
+,
+  "contact": {
+    "restitution": 0.05,
+    "friction": 0.55,
+    "skin": 0.01
+  }
+}
+

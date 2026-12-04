@@ -1,0 +1,7 @@
+# COFT map package
+id = test_range
+name = Procedural Test Range
+kind = map
+heightmap = heightmap.png
+meta = meta.json
+visual = terrain.obj

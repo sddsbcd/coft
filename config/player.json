@@ -1,0 +1,106 @@
+{
+  "solve_every": 2,
+  "max_speed": 7.0,
+  "hard_speed_cap": 8,
+  "jump_speed": 4.4,
+  "gait": {
+    "step_base": 0.35,
+    "step_per_speed": 0.1,
+    "swing_ahead": 1.5,
+    "min_gait_speed": 0.12,
+    "stand_speed": 0.12,
+    "walk_threshold": 0.3
+  },
+  "spring": {
+    "xz": 90.0,
+    "y": 150.0,
+    "damp_xz": 16.0,
+    "damp_y": 15.0,
+    "drive": 20.0,
+    "drive_min_speed": 0.05
+  },
+  "lead": {
+    "base": 0.12,
+    "per_speed": 0.09,
+    "min_move_speed": 0.15,
+    "lean_factor": 0.035,
+    "lean_max": 0.12
+  },
+  "want_y": {
+    "base": 0.72,
+    "per_leg": 0.28
+  },
+  "balance": {
+    "trip": 0.22,
+    "max": 0.5,
+    "cooldown": 0.45,
+    "swing_rate": 2.9,
+    "min_leg_strength": 0.3,
+    "step_base": 0.26,
+    "step_per_off": 0.12
+  },
+  "injury": {
+    "recover": 0.1,
+    "aim_recover": 0.8,
+    "sway_rate": 7.0,
+    "stagger_scale": 1.6,
+    "leg_hit": 0.55,
+    "leg_hit_max": 0.85,
+    "leg_stagger": 0.55,
+    "default_leg_hit": 0.5,
+    "default_stagger": 0.4,
+    "arm_hit": 0.7,
+    "arm_hit_max": 0.9,
+    "arm_aim_sway_l": 0.45,
+    "arm_aim_sway_r": 0.55,
+    "head_aim_sway": 0.9,
+    "head_stagger": 0.7,
+    "torso_aim_sway": 0.55,
+    "torso_stagger": 1.1
+  },
+  "foot": {
+    "swing_lift": 0.06,
+    "swing_lift_per_speed": 0.02,
+    "stand_track": 0.25,
+    "swing_track": 0.5
+  },
+  "aim": {
+    "sway_factor": 0.75,
+    "arm_factor": 0.15
+  },
+  "wound_floor": {
+    "severed": 0.95,
+    "disabled": 0.65,
+    "wounded": 0.3
+  },
+  "chest_lerp": 0.56,
+  "hands": {
+    "right_forward": 0.3,
+    "left_forward": 0.58,
+    "right_down": 0.16,
+    "left_down": 0.14,
+    "right_side": 0.02,
+    "left_side": 0.05,
+    "injury_drop": 0.16
+  },
+  "sway": {
+    "shake_rate_x": 2.3,
+    "shake_rate_y": 1.9,
+    "shake_amp_x": 0.012,
+    "shake_amp_y": 0.01,
+    "yaw_amp": 1.6,
+    "pitch_amp": 2.2,
+    "pitch_rate": 1.37
+  },
+  "death": {
+    "damping": 0.975,
+    "iterations": 8,
+    "substeps": 2,
+    "gravity": 9.81,
+    "ground_radius": 0.08,
+    "head_radius": 0.11,
+    "friction": 0.82,
+    "settle_speed": 0.06,
+    "settle_height": 0.75
+  }
+}

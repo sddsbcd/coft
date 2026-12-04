@@ -1,0 +1,12 @@
+{
+  "frame": "vehicleRoot local: +X right, +Y up, -Z forward",
+  "pivot": [
+    0.0071,
+    2.0181,
+    1.3594
+  ],
+  "radius": 1.741,
+  "source": "cold-saved ringFootprint: largest turret mesh, lowest 0.15m band",
+  "mesh": "Object_6",
+  "note": "turret is not circular; do not derive from turret bbox/centroid at runtime"
+}

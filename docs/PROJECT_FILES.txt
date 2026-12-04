@@ -1,0 +1,487 @@
+================================================================================
+COFT 项目文件清单 / 只读审计
+项目根：/home/coft
+生成日期：2026-12-04
+生成方式：find/ls 全量枚举 + 逐目录打开源码读类注释/入口方法（未读任何二进制内容）
+本次为只读审计：未修改任何源码/配置/网页，仅新增本文件。
+================================================================================
+
+【重要声明：如何读这份清单】
+- 状态分六类：
+  生产     = 无渲染正式引擎链路（Main → Hub → PhysicsWorker）真实使用的代码
+  配置     = 运行参数/包清单
+  文档     = 给人看的说明
+  工具     = 离线生成/导入/扫描脚本，产内容包
+  临时调试 = web-debug 浏览器旁路 + 本地 HTTP 调试桥，不属于正式架构
+  旧版未接线 = 渲染原型（M0/M1/M2 阶段产物），当前入口不使用
+- "依赖谁/被谁用"以类注释和已读代码为准；没查证的一律写"未确认"，不猜。
+
+--------------------------------------------------------------------------------
+0. 覆盖统计
+--------------------------------------------------------------------------------
+全项目文件总数（不含 .git）：534
+  - src/coft 正式源码 Java：133（全部枚举，抽样精读了 app/loop/debug 全部 + 各包类注释）
+  - _selftests 自检 Java：33（枚举，未逐个精读）
+  - out/ 编译产物 .class：182（javac 输出，可重建，按二进制跳过）
+  - 二进制资产（png/jpeg/glb/zip/bin/pyc，未读内容，只记路径）：113
+      其中 web-debug/models 下 111、maps/test_range/heightmap.png 1、
+      web-debug/__pycache__/*.pyc 1
+  - 文本类其余文件（配置/脚本/文档/清单/包文本/备份/日志）：约 239（含本文件）
+编译产物缓存 .coft-cache/*.cfp 为二进制，只记路径未读。
+
+--------------------------------------------------------------------------------
+1. 目录树
+--------------------------------------------------------------------------------
+/home/coft/
+├── group_discuss.log          # 插件会话日志（不是项目代码）
+├── src/coft/                  # 正式引擎源码（133 个 Java，Java 21）
+│   ├── app/Main.java          # 无渲染正式入口
+│   ├── loop/                  # 中枢线程 + 命令环 + 快照槽 + 看门狗（13 文件）
+│   ├── sim/                   # 载具物理/弹道/装甲/损伤（64 文件）
+│   ├── character/             # 人物权威层 + 表现层（20 文件）
+│   ├── config/                # JSON 静态配置 + registry 三层配置（13 文件）
+│   ├── content/               # 内容包装载/编译缓存（7 文件）
+│   ├── engine/                # 渲染原型：batch/gl/scene/terrain/model（12 文件）
+│   ├── host/                  # MC 宿主胶水（4 文件）
+│   ├── render/                # M0 渲染器空壳（3 文件）
+│   └── debug/DebugServer.java # 本地 HTTP 物理调试桥
+├── config/                    # 运行配置 JSON ×5 + registry/base.conf
+├── tools/                     # Python 生成/导入/扫描脚本 ×6 + run_debug_server.sh
+├── docs/                      # ARCHITECTURE.md、CHARACTER_GUIDE.md、本文件
+├── maps/test_range/           # 地图包（程序化生成，CC0）
+├── characters/human_standard/ # 人物包（rig 双文件 + 占位模型）
+├── vehicles/_external/        # 外部载具资产：t34_85（完整包）、t90sm（扫描数据）
+├── web-debug/                 # 【临时旁路】Three.js 浏览器调试视图 + 模型资产
+├── _selftests/tools/          # M0~M6 / T1~T6 自检程序（33 个 Java）
+└── out/                       # javac 编译输出（182 个 .class，可重建）
+
+--------------------------------------------------------------------------------
+2. 模块分层（谁调谁，按已读代码）
+--------------------------------------------------------------------------------
+正式链路（生产）：
+  Main(app) ──▶ ContentStore.load()(content) 读 maps/ vehicles/ 包
+            ──▶ Ground.set(MapGround)(sim)  地图包高度图注入为全局地面
+            ──▶ PhysicsWorker.fromVehiclePack(hub, 载具包, sim)
+            ──▶ Hub.start() + worker.start()
+  Hub(loop)：唯一时间源，1/60 定步，发布步号；命令经 CommandRing 进物理；
+             物理结果经 SnapshotSlot(seqlock) 出渲染；Watchdog 盯物理停转。
+  PhysicsWorker(loop)：唯一持有仿真状态（RigBody/Chassis/GunMount/弹道/命中队列），
+             只追中枢步号，不读墙钟。
+调试旁路（临时调试）：
+  web-debug/index.html+viewer.js（Three.js 画 T-34/T-90SM）
+      ──HTTP 8092──▶ DebugServer(debug) ──▶ 同一套 Hub/PhysicsWorker
+      服务不在时 viewer 退回运动学驾驶（不经物理）。
+未接线（旧版未接线）：
+  engine/*（合批/地形/车辆提交原型）+ render/M0Renderer + host/*（MC 胶水）
+  —— 设计给"脱离 Minecraft 前的渲染与宿主阶段"，当前正式入口不引用。
+  docs/ARCHITECTURE.md 是 2026-11-16 的梳理稿（当时 82 文件），比现状旧。
+
+--------------------------------------------------------------------------------
+3. 分区清单
+================================================================================
+【A. src/coft/app —— 入口（生产）】
+src/coft/app/Main.java
+  职责：正式无渲染入口。包扫描 → 地图包 → 全局地面 → Hub/PhysicsWorker。
+  关键：main()；ContentStore.load / Ground.set / PhysicsWorker.fromVehiclePack / hub.start。
+  读什么：命令行 root(默认 /home/coft)、mapId(默认 test_range)、载具包目录(默认
+          vehicles/_external/t34_85)；内容包与 vehicle.rig。
+  产什么：常驻中枢线程 + 物理线程；缺地图只告警回退兜底地面，缺载具包才拒绝启动。
+  被谁用：人工/脚本启动；DebugServer 是另一条并行入口。
+  依赖：coft.content / coft.loop / coft.sim。
+  状态：生产。风险：默认路径硬编码 /home/coft；载具包缺 armor/part 段会启动失败
+        （除非 -Dcoft.allowDefaults=true，该开关同时放宽包校验，测试专用）。
+
+【B. src/coft/loop —— 中枢与线程（生产）】
+src/coft/loop/Hub.java
+  职责：游戏循环本体、唯一时间源。定步 1/60、发布步号、收命令、出快照、跑看门狗。
+  关键：STEP_SEC/STEP_NS/MAX_CATCHUP=5、start/stop/awaitStop/setPaused、loop()。
+  读什么：输入命令（经 CommandRing）；产什么：步号、SnapshotSlot 快照、
+          LoadReport 体检表、停滞档位（STALLED/FROZEN）。
+  被谁用：Main、DebugServer；依赖 CommandRing/SnapshotSlot/Watchdog/LoadReport/Snapshot。
+  状态：生产。风险：中枢"长胖"即架构破功（注释明令禁止在中枢做物理/求交）。
+src/coft/loop/PhysicsWorker.java
+  职责：物理线程，唯一持有仿真状态；只"追中枢步号"，不认墙钟。
+  关键：fromVehiclePack(hub,pack,n,ground)、start/stop、carCount/rig/body/chassis/gun。
+  读什么：载具包（rig+armor+parts+suspension）、Ground、命令环；
+  产什么：RigBody/Chassis 状态、Snapshot、命中队列推进。
+  被谁用：Main、DebugServer。依赖 coft.sim 全家 + Hub。
+  状态：生产。风险：RigBody 单写者纪律是全项目确定性根基，任何绕过即重放分叉。
+src/coft/loop/Command.java        命令载体（RESET/THROTTLE/BRAKE/STEER/AIM/FIRE/RELOAD）；
+                                  复用实例零分配。状态：生产。
+src/coft/loop/CommandRing.java    中枢→物理 SPSC 命令环；环满丢最新并计数、严格 FIFO。
+                                  状态：生产。风险：丢命令只在体检表可见，玩家无感。
+src/coft/loop/CommandLog.java     记录"物理实际施加命令的步号"（重放/恢复地基）；单写者=物理。
+                                  状态：生产。
+src/coft/loop/Snapshot.java       物理→渲染只读快照，只装裸类型定长数组，禁引用。
+                                  状态：生产（渲染侧当前只有 DebugServer/web-debug 消费）。
+src/coft/loop/SnapshotSlot.java   seqlock 双缓冲快照槽：读侧永不阻塞、永不读撕裂。
+                                  状态：生产。
+src/coft/loop/PoseFrame.java      角色姿势出版帧（渲染接口预留）。状态：旧版未接线（本期未挂 PhysicsWorker）。
+src/coft/loop/PosePublisher.java  双缓冲姿势出版（seqlock）。状态：旧版未接线（同上）。
+src/coft/loop/PoseSlot.java       单缓冲姿势槽（StampedLock，写者拿不到锁就丢帧）。
+                                  状态：旧版未接线。风险：注释记录并发审计抓到过 44~58 次半帧。
+src/coft/loop/LoadReport.java     物理各单元耗时/超预算体检表（seqlock 发布，只观测不降级）。
+                                  状态：生产。
+src/coft/loop/PhysicsUnit.java    物理单元抽象基类（各管一段：车体/弹道/清算）。
+                                  状态：生产。CharacterUnit/PlayerUnit 继承它。
+src/coft/loop/UnitRunner.java     单元执行器：按固定顺序跑、量耗时、限频告警；不改物理结果。
+                                  状态：生产（使用面未确认）。
+src/coft/loop/UnitStat.java       单元运行统计（nanoTime 只用于观测，绝不进仿真）。
+                                  状态：生产。
+src/coft/loop/Watchdog.java       看门狗：按"连续 N 个中枢步没有新 physSeq"判停转，
+                                  ≥6 步 STALLED 轻提示，更深档冻结定格快照。状态：生产。
+
+【C. src/coft/sim —— 载具物理与火力（生产）】
+核心运动/传动：
+src/coft/sim/RigBody.java      纵向+偏航最小刚体（确定性起点：float 四则、固定步长、无随机）。
+                               被谁用：PhysicsWorker 唯一写者；DebugServer 只读 x/yaw/speed。
+                               状态：生产。风险：悬挂/重心转移未全接入（注释自述"是地基不是物理"）。
+src/coft/sim/RigSpec.java      载具物理数值（SI 单位，每车约 20 个数）。状态：生产。
+src/coft/sim/RigParser.java    rig 文本→RigSpec；`key = value`、#注释、非法值带行号抛、未知字段计数。
+                               读 vehicle.rig。状态：生产。
+src/coft/sim/RigState.java     RigBody 可复原状态（重放恢复用）。状态：生产。
+src/coft/sim/Chassis.java      车体垂直+姿态动力学：悬挂接触→法向力→升沉/俯仰/侧倾。
+                               状态：生产。
+src/coft/sim/ChassisState.java Chassis 可复原状态（含逐轮压缩量）。状态：生产。
+src/coft/sim/Suspension.java   单轮悬挂状态（只存数据，求解在 Chassis）。状态：生产。
+src/coft/sim/SuspensionPack.java 解析载具包 suspension.json（points: fwd/side/radius/travel/
+                               springK/damperC），数据驱动不认车型。状态：生产。
+src/coft/sim/TrackDrive.java   履带传动：传动/功率/附着三层上限，打滑跌到滑动摩擦。状态：生产。
+src/coft/sim/TrackBelt.java    履带带体独立原型（张力链），未接主物理。状态：旧版未接线。
+src/coft/sim/LodBody.java      带物理 LOD 的车（累加器+渲染插值+冻结档外推）。
+                               状态：生产（LOD 档位由 PhysicsLod 决定）。
+src/coft/sim/PhysicsLod.java   物理 LOD 分档：只降时间分辨率不降模型。状态：生产。
+src/coft/sim/SimClock.java     固定步长推进器（double 累积、单帧最多追 5 步）。状态：生产。
+地形接口：
+src/coft/sim/GroundHeight.java 地形高度接口（物理与渲染必须同一个高度函数）。状态：生产。
+src/coft/sim/Ground.java       全局地面注入点（正式=地图包，缺包回退 TerrainGround）。
+                               状态：生产。风险：全局静态，多实例并存时会串。
+src/coft/sim/MapGround.java    地图包高度图→GroundHeight（meta.json+heightmap.png）。
+                               状态：生产。
+src/coft/sim/TerrainGround.java HeightField→GroundHeight 薄委托（兜底测试地形）。状态：生产。
+src/coft/sim/HeightField.java  世界高度场单一真源（公式归 sim，渲染侧薄委托）。状态：生产。
+火力链路：
+src/coft/sim/GunMount.java     炮塔座：世界系瞄准线→车体相对角，伺服+弹药架随 tick 走。
+                               状态：生产。
+src/coft/sim/TurretServo.java  炮塔伺服：速率/角加速度受限追踪、俯仰限位、稳定器补偿。
+                               状态：生产。
+src/coft/sim/AmmoRack.java     装填与选弹（膛内一发、分弹种装填时长、换弹更慢）。状态：生产。
+src/coft/sim/AmmoSpec.java     单弹种数值（rig 内 ammo.<i>.<字段>）。状态：生产。
+src/coft/sim/AmmoKind.java     六类弹种枚举（穿甲机理不同）。状态：生产。
+src/coft/sim/AmmoBehavior.java 弹种行为抽象基类（破甲机理收拢到一个类）。状态：生产。
+src/coft/sim/AmmoBehaviors.java 弹种→行为编译期注册表（禁运行期插件保确定性）。状态：生产。
+src/coft/sim/KineticBehavior.java 动能弹公共骨架（转正+cos 律、不吃空气间隔）。状态：生产。
+src/coft/sim/KeFullBehavior.java  全口径动能弹 de Marre（75mm M61 标定）。状态：生产。
+src/coft/sim/KeSubcalBehavior.java 次口径硬芯（APCR/APDS，指数不同）。状态：生产。
+src/coft/sim/KeLongrodBehavior.java 长杆 APFSDS（杆长×密度比×速度饱和）。状态：生产。
+src/coft/sim/HeatBehavior.java HEAT 金属射流（穿深与着速无关、半角近似、吃空气间隔）。状态：生产。
+src/coft/sim/HeshBehavior.java HESH 贴附爆炸（未击穿≠无后效）。状态：生产。
+src/coft/sim/HeBehavior.java   HE 榴弹（伤害来自超压破片，穿透次要）。状态：生产。
+src/coft/sim/Ballistics.java   外弹道+穿深（固定子步积分、de Marre）。状态：生产。
+src/coft/sim/LiveShell.java    在飞的炮弹（弹道解算+归属+世界系位置）。状态：生产。
+装甲/命中/损伤：
+src/coft/sim/ArmorPlateSpec.java 一块装甲板（位置/厚度/倾角/朝向，照现实资料填）。状态：生产。
+src/coft/sim/ArmorMaterial.java  装甲材料枚举（对不同弹种相对强弱会换位）。状态：生产。
+src/coft/sim/ArmorLayer.java     复合/间隙装甲的层表（从迎弹面数起）。状态：生产。
+src/coft/sim/ArmorHit.java       一次"弹打车"定位+入射角解算。状态：生产。
+src/coft/sim/ArmorPenetration.java 弹道穿车：直线穿过整车逐部位解算。状态：生产。
+src/coft/sim/ArmorWalk.java      可暂停推进器：一个量子=一层装甲（命中帧不算完整车）。
+                                 状态：生产。风险：量子语义是分帧关键，改动需过自检。
+src/coft/sim/ShellHit.java       命中解算四结果（未穿/轻伤/重创/摧毁，按穿透后剩余动能）。
+                                 状态：生产。
+src/coft/sim/Ricochet.java       跳弹判定（大倾角弹飞，哪怕穿深够）。状态：生产。
+src/coft/sim/Spall.java          HESH 板背崩落+碎片。状态：生产。
+src/coft/sim/CraterField.java    单板稀疏体素坑场（损伤记忆：坑内通路/唇口/窝弹区）。状态：生产。
+src/coft/sim/CraterProfile.java  按弹种分的坑形态表。状态：生产。
+src/coft/sim/HitTicket.java      一张命中票（命中帧冻结：定位+首板即时结论+入队）。状态：生产。
+src/coft/sim/HitQueue.java       命中清算队列：同车严格串行、按帧预算摊开。状态：生产。
+src/coft/sim/HitRevealQueue.java 命中详情延后 0.5s 揭晓（设计节奏非性能）。状态：生产。
+src/coft/sim/DamageModel.java    车内损伤：部件耐久 MJ→能力倍率（无整车血条）。状态：生产。
+src/coft/sim/PartKind.java       车内部件种类（后果=改能力）。状态：生产。
+src/coft/sim/PartSpec.java       单部件位置/体积/耐久（rig 内 part.<i>.<字段>）。状态：生产。
+src/coft/sim/FireState.java      火力链路 checkpoint（伺服+弹药架+损伤+爆反）。状态：生产。
+src/coft/sim/HullFrame.java      车体位姿局部↔世界变换（命中判定统一在局部系）。状态：生产。
+src/coft/sim/SaveBlob.java       P6 存档体：内存 checkpoint↔字节流（零 IO 零引用）。
+                                 状态：生产（持久化链路接通情况未确认）。
+src/coft/sim/VehicleMesh.java    载具碰撞网格（OBJ 三角形+包围盒，只查询不渲染）。状态：生产。
+src/coft/sim/VehicleMeshPack.java 外部载具包碰撞网格集合。状态：生产。
+
+【D. src/coft/character —— 人物（生产 + 表现层）】
+权威层：
+src/coft/character/CharacterWorld.java 权威端角色集合：根节点+命中胶囊（SoA 预分配、
+                               256 人规模、固定步长）。状态：生产。
+src/coft/character/CharacterSpec.java  人体尺寸与命中胶囊定义（4 段胶囊）。状态：生产。
+src/coft/character/CharacterRig.java   人物包 character.rig 解析（几何/耐久=冲量 N·s）。
+                               状态：生产。
+src/coft/character/CharacterModel.java 人物包 model.rig 解析（骨架/标注/可见块/护甲板；
+                               必需骨骼+标注缺一 verify() 报错）。状态：生产。
+src/coft/character/CharacterHit.java   一次命中查询结果（只给事实不算伤害）。状态：生产。
+src/coft/character/WoundState.java     权威层肢体伤情。状态：生产。
+src/coft/character/CharacterUnit.java  把 CharacterWorld 挂到中枢节拍（预算 1.5ms 上限）。
+                               状态：生产。
+src/coft/character/PlayerUnit.java     玩家布娃娃单元（30Hz、预算 0.6ms 上限）。状态：生产。
+表现层（不进摘要/存档）：
+src/coft/character/PlayerRagdoll.java  玩家主动布娃娃：三运动学锚点（头+双脚）+骨盆动态+腿 IK；
+                               头显/鼠标是真值。状态：生产（表现层）。
+src/coft/character/DeathRagdoll.java   死亡布娃娃（9 粒子+约束，M2 初版）。状态：生产（表现层）。
+src/coft/character/BoneRagdoll.java    15 关节+14 骨 Verlet 布娃娃（受力在命中点沿约束传播）。
+                               状态：生产（表现层）。
+src/coft/character/Breakage.java       撞击碎裂（肢体断离/护甲碎掉；碎块=抛体+摩擦，上限 96）。
+                               状态：生产（表现层）。
+src/coft/character/CharacterGait.java  敌人步态：脚吸地（15Hz 决策、渲染相位解析连续）。状态：生产。
+src/coft/character/CharacterAI.java    极简敌人 AI：视线→停步开火，否则接近；确定性散布射线。
+                               状态：生产。
+src/coft/character/NavField.java       共享寻路场：以玩家为中心一次 Dijkstra，敌人查梯度。
+                               状态：生产。
+src/coft/character/UpperBodyPoseTable.java 上半身姿势表（按抬枪角分桶预计算 IK）。状态：生产。
+src/coft/character/WeaponMount.java    武器挂点（grip_r 对齐右手，零分配）。状态：生产。
+src/coft/character/WeaponRig.java      武器包（muzzle/grip_r/sight 标注必需）。状态：生产。
+src/coft/character/GoreProfile.java    血腥度枚举（表现层开关）。状态：生产（表现层）。
+
+【E. src/coft/config —— 配置（生产，注意有两套并存）】
+src/coft/config/Cfg.java       JSON 配置读取（-Dcoft.config=目录 → ./config → 上级…；
+                               缺文件用代码默认值并告警一次）。状态：生产。
+src/coft/config/Json.java      极简 JSON 解析器（允许注释/尾逗号，出错带行列启动即炸）。
+                               状态：生产。
+src/coft/config/CombatCfg.java combat.json → 命中/车辆碰撞/布娃娃/碎裂参数。状态：生产。
+src/coft/config/EnemyCfg.java  enemy.json → 敌人步态+AI 参数。状态：生产。
+src/coft/config/PlayerCfg.java player.json → 玩家布娃娃手感/伤害/步态。状态：生产。
+src/coft/config/PhysicsCfg.java physics.json → tick/gravity/角色运动。状态：生产。
+src/coft/config/Human.java     人体几何唯一来源（玩家/敌人/姿势表共用）。状态：生产。
+src/coft/config/registry/CoftConfig.java   配置总入口（唯一定义 schema，按路径读快照）。
+                               状态：生产（与上面 JSON 静态读取并存——统一进度未确认）。
+src/coft/config/registry/ConfigSchema.java 中央 schema：路径→类型。状态：生产（同上）。
+src/coft/config/registry/ConfigLayer.java  一层配置（"path = value"、# 注释）。状态：生产。
+src/coft/config/registry/ConfigStore.java  三层装载 debug>map>base，启动拍平成不可变快照；
+                               不做第四层、不做静默兜底。状态：生产（同上）。
+src/coft/config/registry/ConfigSnapshot.java 拍平后的只读快照。状态：生产（同上）。
+src/coft/config/registry/ConfigValue.java    不可变配置值。状态：生产（同上）。
+src/coft/config/registry/ConfigException.java 配置错误（带路径/层/来源，启动期抛）。状态：生产。
+
+【F. src/coft/content —— 内容包装载（生产）】
+src/coft/content/ContentStore.java 总入口：扫包目录、丢包即识别；FAST/SLOW/DEGRADED
+                               三分支；单包异常隔离成 FAILED 不拖垮其他包。
+                               读 maps/ vehicles/（未来 characters）。
+                               状态：生产。
+src/coft/content/ContentShell.java 内容层语义化命令入口（aim/fire/reload 语义、只读状态查询）；
+                               不碰 MC 类。状态：生产（当前消费方未确认，应为宿主壳）。
+src/coft/content/Manifest.java 包清单解析（key=value / key:value；未知字段忽略+计数；
+                               无清单也是合法包）。状态：生产。
+src/coft/content/Package.java  一个内容包只读视图（目录名≠id，id 以清单为准）。状态：生产。
+src/coft/content/PkgKind.java  包类型（目录定默认，清单可覆盖；code 进缓存头防串读）。
+                               状态：生产。
+src/coft/content/PkgCache.java 包内编译产物缓存（.coft-cache/*.cfp，"CFTC" 大端头 32 字节）。
+                               状态：生产。
+src/coft/content/Hash64.java   FNV-1a 指纹（判断包源变没变）。状态：生产。
+
+【G. src/coft/engine + render + host —— 渲染原型与宿主胶水（旧版未接线为主）】
+注意：本组是 M0/M1/M2 渲染里程碑的产物，"能跑、能测、能验证"，当前正式入口
+（Main/DebugServer）不引用它们；不要把这组当成正式渲染架构。
+src/coft/render/M0Renderer.java       "什么都不画"的 M0 渲染器：证明帧边界/提交计数/顶点布局。
+                                      状态：旧版未接线（M0 空壳）。
+src/coft/render/RenderFrame.java      渲染帧中立头（裸数据）。状态：旧版未接线。
+src/coft/render/RenderSource.java     渲染侧唯一读取入口（接口）。状态：旧版未接线。
+src/coft/engine/batch/DrawList.java   提交清单（排序键 slot→format→cullBucket）。状态：旧版未接线。
+src/coft/engine/batch/MeshBuilder.java 合批网格构造器（≤8 槽、V24 字节自检）。状态：旧版未接线。
+src/coft/engine/batch/SubmitCounter.java 帧计数器（M0 验收凭据）。状态：旧版未接线。
+src/coft/engine/gl/Caps.java          GL 能力探测（反射调 LWJGL，真机状态）。状态：旧版未接线。
+src/coft/engine/gl/VertexFormat.java  V24 顶点格式（stride 24，钉死错位事故）。状态：旧版未接线。
+src/coft/engine/model/VehicleBodyParser.java 载具 body 规格解析（一行一字段，前向兼容）。
+                                      状态：旧版未接线（当前 body.obj 直接走 OBJ 解析）。
+src/coft/engine/model/VehicleBuilder.java 车辆构建器原型（8 槽分槽合批）。状态：旧版未接线。
+src/coft/engine/model/VehicleFleet.java   车队实例化路径（提交数与台数解耦）。状态：旧版未接线。
+src/coft/engine/scene/Aabb.java       轴对齐包围盒。状态：旧版未接线（几何工具，可复用）。
+src/coft/engine/scene/Camera.java     透视相机（右手系，yaw=0 面向 -Z）。状态：旧版未接线。
+src/coft/engine/scene/Frustum.java    Gribb-Hartmann 视锥剔除。状态：旧版未接线。
+src/coft/engine/terrain/TerrainGrid.java 地形网格：筛/分档/装包/记账。状态：旧版未接线。
+src/coft/engine/terrain/TerrainTile.java 地形瓦片（世界坐标顶点、确定性高度函数）。
+                                      状态：旧版未接线。
+src/coft/host/Cfg.java      宿主胶水全局配置（M0 最小开关集+"宪法"：真机能力判定纪律）。
+                            状态：旧版未接线（MC 阶段产物）。
+src/coft/host/Bread.java    阶段打点（确认启动链路跑到了哪）。状态：旧版未接线（调试用）。
+src/coft/host/Log.java      统一输出口（M0 打 stdout）。状态：生产早期，实际使用未确认。
+src/coft/host/Suppress.java 宿主渲染抑制点登记表（M0 只统计不拦截）。状态：旧版未接线。
+
+【H. src/coft/debug —— 本地调试桥（临时调试，正式代码但用途是调试）】
+src/coft/debug/DebugServer.java
+  职责：独立物理调试桥：Hub+PhysicsWorker 正式链路 + HTTP 127.0.0.1:8092。
+  关键：main()；/health /state /input /log /reset；control 线程 60Hz 投命令
+        （THROTTLE/BRAKE/STEER/AIM/RESET），AIM 用"车体 yaw+相对角→世界方位"换算。
+  读什么：HTTP 查询参数（throttle/steer/brake/turretRate/turret/elev/car）、
+          可选 -Dcoft.map 地图包。
+  产什么：/state JSON（x/ground/z/yaw/pitch/roll/speed/turret/elev/step/wheels[]）。
+  被谁用：web-debug/viewer.js（PHYS='http://127.0.0.1:8092'）；
+          由 tools/run_debug_server.sh 编译并启动。
+  依赖：coft.loop 全套 + coft.sim。
+  状态：临时调试（本地 127.0.0.1，不是网络对局服务器）。
+  风险：端口写死 8092；turretRate 相对角速度模式是为 viewer 设计的兼容层。
+
+--------------------------------------------------------------------------------
+3.1 config/ —— 运行配置（正式配置）
+--------------------------------------------------------------------------------
+config/combat.json     车辆碰撞/布娃娃/碎裂/接触参数（CombatCfg 读）。被 CharacterAI/
+                       碰撞/碎裂链路消费。状态：配置。
+config/enemy.json      敌人步态+AI 参数（EnemyCfg 读）：决策频率、步态、瞄准限制、
+                       AI 距离/射速/导航格子。状态：配置。
+config/human.json      人体几何（Human 读）：眼高、髋高、腿段、肩宽、站/蹲/趴缩放。
+                       状态：配置。
+config/physics.json    tick_hz=60、gravity、角色运动（PhysicsCfg 读）。状态：配置。
+config/player.json     玩家布娃娃手感（PlayerCfg 读）：步态/弹簧/预瞄/平衡/受伤。
+                       状态：配置。
+config/registry/base.conf  三层配置最低层（出厂默认），当前只有一行
+                       tank/default/trackForce = 180000。
+                       状态：配置。风险：与 config/*.json 两套体系并存，覆盖关系未确认；
+                       该单行与 t34 vehicle.rig 的 trackForce=180000 数值重复。
+
+--------------------------------------------------------------------------------
+3.2 tools/ —— 离线工具（工具，均为只读运行不驻留）
+--------------------------------------------------------------------------------
+tools/run_debug_server.sh  编译全部 src→out/ 并启动 DebugServer（javac --release 21，
+                           java -Xmx256m -XX:+UseSerialGC；第二参数可选地图）。
+                           被 web-debug README 的"物理桥"步骤引用。状态：工具。
+tools/gen_terrain.py       程序化测试场生成器（种子确定性）：产 heightmap.png(16bit
+                           257×257)+terrain.obj/mtl+meta.json（512m 世界）。
+                           产出 maps/test_range 现有文件。状态：工具。
+tools/import_vehicle.py    OBJ→coft 载具包导入器（voxel 0.25m 碰撞面、连通分量猜
+                           hull/turret/gun）：产 vehicle.rig/body.obj/collision_*.obj/
+                           parts.json/suspension.json/import_report.json/manifest.txt。
+                           产出 t34_85 包。状态：工具。
+tools/gen_blockout.py      从 model.rig/weapon.rig 生成方块占位 OBJ（渲染接入前占位）。
+                           状态：工具。
+tools/scan_track.py        离线扫 T-90 履带几何→vehicles/_external/t90sm/track.json
+                           （冷存履带形变参数）。状态：工具（web-debug 专用数据）。
+tools/scan_wheels.py       离线扫负重轮连通分量→vehicles/_external/t90sm/wheels.json
+                           （import scan_model）。状态：工具（web-debug 专用数据）。
+tools/turret_ring_pivot.py 从几何冷存炮塔环枢轴→web-debug/models/T-90SM/turret.json
+                           （取最大炮塔网格最低 0.15m 带 XZ 中心+minY）。状态：工具。
+
+--------------------------------------------------------------------------------
+3.3 docs/ —— 文档（文档）
+--------------------------------------------------------------------------------
+docs/ARCHITECTURE.md       引擎架构梳理稿（2026-11-16，"82 个文件约 2.2 万行"口径）。
+                           状态：旧版文档——早于大量后续代码（现 src 133 文件、
+                           人物/配置/内容层已长出），读它要先对照本清单核对时效。
+docs/CHARACTER_GUIDE.md    人物包制作手册（现行，v0.4 冲量口径）：目录结构、character.rig/
+                           model.rig 语法、四层分工（人物包/表现/权威/AI）。状态：文档（现行）。
+docs/PROJECT_FILES.txt     本文件。
+
+--------------------------------------------------------------------------------
+3.4 maps/ characters/ vehicles/ —— 内容包与外部资产
+--------------------------------------------------------------------------------
+maps/test_range/           程序化测试地图包（种子 1337，CC0，无外部资产）。
+  coft.pkg                 包清单（id=test_range，kind=map，指明 heightmap/meta/visual）。
+  meta.json                地图元数据：512m 世界、origin(-256,-256)、高度范围
+                           (-12.3~30.8m)、spawn(0,0,0)、heightmap 采样规则说明。
+  heightmap.png            【二进制未读】16-bit 高度源（物理与渲染共用）。
+  terrain.obj / terrain.mtl 视觉网格（同一高度网格采样，32768 tri）——【数据文件未读】。
+  README.md / LICENSE      说明与 CC0-1.0。
+  .coft-cache/test_range.cfp 【二进制】包编译缓存（PkgCache "CFTC" 格式产物）。
+characters/human_standard/ 标准人物包（CHARACTER_GUIDE 的示例实现）。
+  manifest.txt             kind=character / rig=model 指向 / weapon=test_rifle。
+  character.rig            权威尺寸与耐久（身高/眼高/质量/血量/竖直胶囊 head+torso）。
+  model.rig                骨架 15 骨+标注（grip/foot）+可见块+护甲板（材质 ns_per_mm）。
+  model.obj / model.mtl    占位/正式模型（渲染未接）——【数据文件未读】。
+  weapons/test_rifle.rig   武器包（muzzle/grip_r/sight 标注）。
+  weapons/test_rifle.obj/.mtl 武器模型——【数据文件未读】。
+  .coft-cache/human_standard.cfp 【二进制】编译缓存。
+vehicles/_external/t34_85/ T-34-85 外部载具包【外部资产，不随发布包】。
+  manifest.txt             kind=vehicle / id=t34_85 / body=body.obj。
+  vehicle.rig              物理数值（质量 32t、动力/传动/履带、armor.0..n 装甲板段、
+                           ammo/part 段）。Main/PhysicsWorker/RigParser 读。
+  body.obj / body.mtl      视觉网格（import_report：76399 顶点/149833 三角）——【未读】。
+  collision_hull/turret/gun/gear.obj  voxel 碰撞网格——【未读】。
+  parts.json               车内部件（name/group/tris/dims/miny/foot_m2）。DamageModel 用。
+  suspension.json          悬挂点（L1..L：fwd/side/radius 0.44/travel/springK 300000/
+                           damperC 40000）。SuspensionPack 读。
+  import_report.json       导入器回执（来源 /tmp/t34/out/T-34-85.obj、逐部件三角数）。
+  viewer.html              本地静态查看页（未读内容，未确认与 web-debug/viewer.js 的关系）。
+  LICENSE-NOTES.txt        外部资产、许可状态未知、发布前须确认——高风险。
+  .coft-cache/_external.cfp 【二进制】编译缓存。
+vehicles/_external/t90sm/  T-90SM 外部扫描数据（无模型本体，glTF 在 web-debug 下）。
+  manifest.txt / README.md  kind=vehicle、说明 track.json 来源与 CC-BY-4.0 作者。
+  track.json               冷存履带形变参数（format coft-track-deform-v1，meshes 列表）。
+  wheels.json              冷存负重轮连通分量（format coft-wheel-deform-v2，逐 mesh
+                           逐轮顶点索引+中心）。viewer.js 运行时只移动索引顶点。
+
+--------------------------------------------------------------------------------
+3.5 web-debug/ —— 浏览器调试旁路（全部为临时调试，不是正式架构）
+--------------------------------------------------------------------------------
+web-debug/README.md        旁路自述：临时 Three.js 调试视图；8090 静态服务 +
+                           8092 物理桥；操作说明；scan_model 用法；数据来源与许可。
+                           明确"本页只用于本地调试、外部资产不进发布包"。
+web-debug/index.html       调试页壳：HUD/按钮（装甲/部件/线框/开火/履带形变/视角点/
+                           悬挂点/测试地图）/手机虚拟方向盘。状态：临时调试。
+web-debug/viewer.js        旁路主体（1906 行单文件，BUILD 'v17-gun'）：
+                           Three.js 渲染 T-34 body.obj（OBJLoader）与 T-90SM scene.gltf
+                           （GLTFLoader）；解析 vehicle.rig 装甲板/部件叠加显示；
+                           读 scan.json/track.json/wheels.json/turret.json/views.json
+                           自动分组与冷存形变；8092 物理模式（发 input 收 state，
+                           前后两拍插值）+ 服务不在时运动学驾驶；开火/弹道/碎块/
+                           炮口特效/驾驶位渲染目标（driverRT）等演示逻辑。
+                           状态：临时调试。风险：单文件大、含大量演示特效代码，
+                           与正式引擎无依赖关系，禁止当正式渲染参考。
+web-debug/scan_model.py    glTF/OBJ 一键扫描器→scan.json（世界包围盒、轴向、节点角色
+                           hull/turret/gun/track/decor、炮塔枢轴）。viewer 优先读它。
+                           状态：临时调试（工具）。
+web-debug/vendor/three.min.js, GLTFLoader.js, OBJLoader.js   前端第三方库（未读内容）。
+web-debug/backups/         viewer 编辑 views.json/suspension.json 时的带时间戳备份 ×5
+                           （2026-12-03 生成）。状态：临时备份。
+web-debug/__pycache__/scan_model.cpython-314.pyc 【二进制】Python 字节码缓存。
+web-debug/models/T-90SM/   T-90SM glTF 模型（作者 Muhamad Mirza Arrafi，CC-BY-4.0）：
+  scene.gltf + scene.bin【二进制】 + textures/*.jpeg|png（33 个）【二进制】；
+  scan.json（扫描结果）、turret.json（炮塔环枢轴）、suspension.json（扫描出的悬挂点，
+  注意：与 vehicles/.../t34_85/suspension.json 不是一回事）、views.json（炮手/车长等
+  视角点，viewer 可编辑并备份到 backups/）、LICENSE.md。
+  unpacked/ 子目录：T-90M_Proryv.obj/.mtl + textures 全套（44 个）——T-90M 解包副本
+  【图像二进制未读】；models/T-90M/LICENSE.md 许可说明。
+  T-90M_Proryv.zip【二进制】原始压缩包（"custom-armored-warfare" 来源，未审计——风险）。
+web-debug/models/ammo/     3bm22.glb【二进制】炮弹模型 + LICENSE.md（开火演示用）。
+
+--------------------------------------------------------------------------------
+3.6 _selftests/ 与 out/ 与根目录杂项
+--------------------------------------------------------------------------------
+_selftests/tools/（33 个 Java，未逐个精读，按名目与里程碑对应）：
+  M0SelfTest/M1SelfTest/M2SelfTest/M2VehicleSelfTest        渲染/构建里程碑自检
+  M3*SelfTest（13 个：Ammo/AmmoBehavior/ArmorPierce/Armor/Composite/Crater/Damage/
+    DynamicTurn/Fire/Hesh/HitQueue/Lod/Sim/Turret）          火力与损伤链路自检
+  M4EraSelfTest（爆反）、M5ContentSelfTest（内容层）、P6PersistSelfTest（存档）
+  T1HubSelfTest/T2PhysicsSelfTest/T3WatchdogSelfTest/T5TerrainSelfTest/
+    T6FireSelfTest                                          线程/地形/火力自检
+  T6Board*Probe、T6CraterProbe1..5                          探针（临时调试脚本性质）
+  状态：工具/自检。风险：T6Probe 系列是排障遗留，可清理但无危害。
+out/                       javac 编译输出（182 个 .class），由 run_debug_server.sh 每次重建。
+                           状态：构建产物，不入库不审计。
+group_discuss.log          多代理插件会话日志（405 字节），非项目文件。状态：日志。
+
+--------------------------------------------------------------------------------
+4. 未确认 / 高风险清单
+--------------------------------------------------------------------------------
+未确认（读不到证据，不猜）：
+  U1. ContentShell 当前实际消费方（应为未来 MC 宿主壳，现无人调用）。
+  U2. config/*.json（Cfg 体系）与 config/registry 三层体系（CoftConfig/ConfigStore）
+      的统一进度与分工——两套并存，base.conf 只有 1 行。
+  U3. PoseFrame/PosePublisher/PoseSlot 何时挂上 PhysicsWorker（注释自述"本期不接"）。
+  U4. SaveBlob 的持久化读写端（文件落盘点未确认；P6PersistSelfTest 存在说明逻辑已测）。
+  U5. vehicles/_external/t34_85/viewer.html 内容与 web-debug/viewer.js 的关系。
+  U6. t90sm 包只有扫描 JSON 没有 rig/vehicle.rig，能否被 PhysicsWorker 直接加载未确认
+      （Main 默认只用 t34_85）。
+  U7. engine/scene 的 Aabb/Camera/Frustum 是否会被正式渲染阶段复用（现属旧版未接线）。
+  U8. TrackBelt 接不接主物理（注释"接不接以后再说"）。
+高风险：
+  R1. t34_85 外部资产许可状态未知（LICENSE-NOTES 自述），严禁进发布包；
+      T-90M_Proryv.zip 来源未审计。
+  R2. docs/ARCHITECTURE.md 已过时（82 文件口径 vs 现状 133），且其中"渲染架构"描述
+      对应旧版未接线代码；新人易把 M0 空壳当正式渲染。
+  R3. web-debug/viewer.js 1906 行单文件含演示特效（弹道/碎块/特效/驾驶位 RT），
+      是临时旁路，任何"正式化"都需重写而非搬运。
+  R4. 确定性纪律依赖多处硬约束：RigBody 单写者、SimClock 最多追 5 步、AmmoBehaviors
+      编译期注册表——改动这些会破坏重放/联机可复现性。
+  R5. 硬编码路径：Main 默认 /home/coft、run_debug_server.sh 固定 cd /home/coft、
+      DebugServer 端口 8092 写死——换机器/换端口需改代码。
+  R6. out/（182 个 .class）与 web-debug/__pycache__、.coft-cache/*.cfp 均为可再生产物，
+      不要误当源码或手工编辑。
+  R7. Ground/GroundHeight 是全局静态注入：多地图/多实例并存时会互相覆盖。
+
+================================================================================
+（完）本文件为只读审计产物；生成过程未修改任何现有源码/配置/网页。
+================================================================================

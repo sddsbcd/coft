@@ -1,0 +1,17 @@
+# 测试步枪：标注驱动（枪口/瞄具/握把），模型先用方块占位
+name test_rifle
+mass 3.4
+ammo 7.62x39
+
+# 标注：开火从 muzzle 出发，瞄具轴线 used by 以后准星/弹道
+marker muzzle bone root off 0 0.02 0.52
+marker sight bone root off 0 0.10 0.18
+marker grip_r bone root off 0 -0.02 0.02
+marker grip_l bone root off 0 -0.05 0.26
+marker mag bone root off 0 -0.10 0.08
+
+part receiver bone root off 0 0.02 0.18 half 0.035 0.05 0.20 material gun
+part barrel bone root off 0 0.03 0.45 half 0.018 0.018 0.18 material gun
+part stock bone root off 0 0.00 -0.10 half 0.03 0.05 0.12 material wood
+part magazine bone root off 0 -0.12 0.10 half 0.025 0.09 0.04 material gun
+part sight bone root off 0 0.10 0.18 half 0.02 0.03 0.06 material gun

@@ -1,0 +1,18 @@
+{
+  "eye_height": 1.62,
+  "player_hip_height": 0.92,
+  "enemy_hip_height": 0.88,
+  "hip_half": 0.11,
+  "leg_seg": 0.46,
+  "foot_radius": 0.06,
+  "pelvis_radius": 0.18,
+  "upper_arm": 0.28,
+  "forearm": 0.26,
+  "shoulder_half": 0.18,
+  "shoulder_up": 0.08,
+  "stance_scale": {
+    "stand": 1.0,
+    "crouch": 0.66,
+    "prone": 0.28
+  }
+}

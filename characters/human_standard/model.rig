@@ -1,0 +1,58 @@
+# 标准测试人物：骨架 + 标注 + 可见块 + 护甲板
+material kevlar ns_per_mm 0.0846
+material steel ns_per_mm 0.0529
+
+# 语法：bone <name> parent <name|-> off x y z
+#       marker <name> bone <name> off x y z
+#       part <name> bone <name> off x y z half hx hy hz material <m>
+#       armor <name> bone <name> limb <limb> off x y z half hx hy hz thickness <m> material <m>
+
+name blockout_human
+bone pelvis parent - off 0 0.92 0
+bone chest parent pelvis off 0 0.22 0
+bone head parent chest off 0 0.35 0
+bone hip_l parent pelvis off -0.11 0 0
+bone knee_l parent hip_l off 0 -0.46 0
+bone foot_l parent knee_l off 0 -0.46 0
+bone hip_r parent pelvis off 0.11 0 0
+bone knee_r parent hip_r off 0 -0.46 0
+bone foot_r parent knee_r off 0 -0.46 0
+bone shoulder_l parent chest off -0.18 0.16 0
+bone elbow_l parent shoulder_l off 0 -0.28 0
+bone hand_l parent elbow_l off 0 -0.26 0
+bone shoulder_r parent chest off 0.18 0.16 0
+bone elbow_r parent shoulder_r off 0 -0.28 0
+bone hand_r parent elbow_r off 0 -0.26 0
+
+# 标注：手 IK 抓握把、脚底接触、换弹/挂点
+marker grip_l bone hand_l off 0 -0.05 0.05
+marker grip_r bone hand_r off 0 -0.05 0.05
+marker foot_l bone foot_l off 0 -0.06 0
+marker foot_r bone foot_r off 0 -0.06 0
+marker helmet bone head off 0 0.10 0
+marker vest bone chest off 0 0.10 0
+marker magazine bone chest off 0 0.02 0.18
+marker eye bone head off 0 0.05 0.10
+
+# 可见块：方块/胶囊占位，模型换皮时保持同名
+part head bone head off 0 0.03 0 half 0.10 0.12 0.11 material skin
+part chest bone chest off 0 0.10 0 half 0.19 0.20 0.11 material shirt
+part abdomen bone pelvis off 0 0.06 0 half 0.16 0.12 0.10 material pants
+part upperarm_l bone shoulder_l off 0 -0.14 0 half 0.06 0.15 0.06 material shirt
+part forearm_l bone elbow_l off 0 -0.13 0 half 0.05 0.14 0.05 material skin
+part hand_l bone hand_l off 0 -0.04 0 half 0.045 0.07 0.035 material glove
+part upperarm_r bone shoulder_r off 0 -0.14 0 half 0.06 0.15 0.06 material shirt
+part forearm_r bone elbow_r off 0 -0.13 0 half 0.05 0.14 0.05 material skin
+part hand_r bone hand_r off 0 -0.04 0 half 0.045 0.07 0.035 material glove
+part thigh_l bone hip_l off 0 -0.23 0 half 0.08 0.23 0.08 material pants
+part shin_l bone knee_l off 0 -0.23 0 half 0.065 0.23 0.065 material pants
+part foot_l bone foot_l off 0 -0.03 0.04 half 0.06 0.04 0.12 material boot
+part thigh_r bone hip_r off 0 -0.23 0 half 0.08 0.23 0.08 material pants
+part shin_r bone knee_r off 0 -0.23 0 half 0.065 0.23 0.065 material pants
+part foot_r bone foot_r off 0 -0.03 0.04 half 0.06 0.04 0.12 material boot
+
+# 护甲板：绑骨骼、覆盖肢体、局部盒 + 厚度 + 材质
+armor helmet bone head limb head off 0 0.04 0 half 0.115 0.13 0.12 thickness 0.008 material steel
+armor vest bone chest limb torso off 0 0.10 0 half 0.21 0.22 0.13 thickness 0.010 material kevlar
+armor pad_l bone shoulder_l limb arm_l off 0 -0.03 0 half 0.07 0.06 0.07 thickness 0.006 material kevlar
+armor pad_r bone shoulder_r limb arm_r off 0 -0.03 0 half 0.07 0.06 0.07 thickness 0.006 material kevlar

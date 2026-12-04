@@ -1,0 +1,31 @@
+# Build / generated
+/out/
+**/*.class
+**/__pycache__/
+**/.coft-cache/
+
+# Local logs / temp / backups
+*.log
+*.tmp
+*.bak
+*.tar.gz
+web-debug/backups/
+
+# External/binary assets: keep manifests, JSON, rigs, docs; never large meshes/textures
+*.obj
+*.bin
+*.glb
+*.fbx
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.tga
+*.dds
+*.exr
+*.hdr
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/

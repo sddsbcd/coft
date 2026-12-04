@@ -1,0 +1,79 @@
+# 标准成年人类 —— 人物 rig
+# 与坦克 rig 同语法：# 注释、key = value、非法值带行号抛。
+# 几何/命中来自现实尺寸；耐久是冲量 N·s，不是"打几枪"。护甲在 model.rig 的护甲板里。
+
+name = 标准成年人类
+height = 1.80
+eyeHeight = 1.62
+bodyRadius = 0.24
+mass = 80
+maxHp = 100
+
+# ---- 权威竖直胶囊（宽相位/敌人命中）----
+capsule.0.part = head
+capsule.0.sx = 0.0
+capsule.0.sz = 0.02
+capsule.0.y0 = 1.52
+capsule.0.y1 = 1.68
+capsule.0.r = 0.11
+
+capsule.1.part = torso
+capsule.1.sx = 0.0
+capsule.1.sz = 0.0
+capsule.1.y0 = 0.98
+capsule.1.y1 = 1.45
+capsule.1.r = 0.19
+
+capsule.2.part = leg_l
+capsule.2.sx = -0.11
+capsule.2.sz = 0.0
+capsule.2.y0 = 0.06
+capsule.2.y1 = 0.92
+capsule.2.r = 0.11
+
+capsule.3.part = leg_r
+capsule.3.sx = 0.11
+capsule.3.sz = 0.0
+capsule.3.y0 = 0.06
+capsule.3.y1 = 0.92
+capsule.3.r = 0.11
+
+# ---- 表现层射线半径 m ----
+hit.head = 0.13
+hit.torso = 0.20
+hit.thigh = 0.11
+hit.shin = 0.10
+hit.upperArm = 0.075
+hit.forearm = 0.07
+
+# ---- 肢体耐久：受伤 / 失能 / 断离 / 致命折算（N·s）----
+# 手枪约 2~4 N·s，步枪约 5~6 N·s，坦克炮弹数千 N·s。
+limb.head.woundNs = 0.0846
+limb.head.disableNs = 0.564
+limb.head.severNs = 1.692
+limb.head.fatalNs = 0.987
+
+limb.torso.woundNs = 1.692
+limb.torso.disableNs = 8.46
+limb.torso.severNs = 33.84
+limb.torso.fatalNs = 8.46
+
+limb.arm_l.woundNs = 0.846
+limb.arm_l.disableNs = 6.768
+limb.arm_l.severNs = 22.56
+limb.arm_l.fatalNs = 70.5
+
+limb.arm_r.woundNs = 0.846
+limb.arm_r.disableNs = 6.768
+limb.arm_r.severNs = 22.56
+limb.arm_r.fatalNs = 70.5
+
+limb.leg_l.woundNs = 1.128
+limb.leg_l.disableNs = 8.46
+limb.leg_l.severNs = 25.38
+limb.leg_l.fatalNs = 70.5
+
+limb.leg_r.woundNs = 1.128
+limb.leg_r.disableNs = 8.46
+limb.leg_r.severNs = 25.38
+limb.leg_r.fatalNs = 70.5

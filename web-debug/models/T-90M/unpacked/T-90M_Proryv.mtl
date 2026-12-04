@@ -1,0 +1,391 @@
+newmtl a00058f1-a95a-4afe-87c7-e3ab8f773a9d
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_45717d46.jpg
+map_normal textures/n_ddn_n.jpg
+map_ao textures/ao_ao.jpg
+
+newmtl 0ad45825-c704-45ec-8836-29cda0df18f1
+Kd 1.000 1.000 1.000
+Ks 0.400 0.400 0.400
+Ns 255
+Ke 0.000 0.000 0.000
+map_Kd textures/glass_lights_atlas_d_d.jpg
+map_Ks textures/glass_lights_atlas_s_s.jpg
+map_normal textures/glass_lights_atlas_ddn_n.jpg
+
+newmtl e770de33-4948-4eda-94c2-f8c3effdc6e1
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_cb0157ce.jpg
+map_normal textures/normal_ddn_n.jpg
+map_ao textures/ao_d_ao.jpg
+map_d textures/ao_d_a.png
+
+newmtl 9130168c-91d1-451f-94ad-36796dc86750
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_7623e16d.jpg
+map_normal textures/n_ddn_n_1.jpg
+map_ao textures/ao_ao_1.jpg
+
+newmtl 4974544a-a984-4523-bd22-0c579efa3a3b
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_146f2a33.jpg
+map_normal textures/n_ddn_n_2.jpg
+map_ao textures/ao_ao_2.jpg
+map_d textures/ao_a.png
+
+newmtl 48be0dc7-7fb7-4448-af76-c9f706757d3c
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_146f2a33.jpg
+map_normal textures/n_ddn_n_2.jpg
+map_ao textures/ao_ao_2.jpg
+map_d textures/ao_a.png
+
+newmtl 7153b272-0d56-4e48-807e-ec1a253319c0
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_7623e16d.jpg
+map_normal textures/n_ddn_n_1.jpg
+map_ao textures/ao_ao_1.jpg
+
+newmtl d9c9a6dd-cfd0-4dbc-b3ba-a938c43f6066
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_7623e16d.jpg
+map_normal textures/n_ddn_n_1.jpg
+map_ao textures/ao_ao_1.jpg
+
+newmtl f96b86a3-b554-429f-be44-df6360d85ecc
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_448405c4.jpg
+map_normal textures/n_ddn_n_3.jpg
+map_ao textures/ao_ao_3.jpg
+
+newmtl 2c30dceb-493a-499a-b934-c56d9fefc138
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_d7d98fa9.jpg
+map_normal textures/n_ddn_n_4.jpg
+map_ao textures/ao_ao_4.jpg
+
+newmtl 45a7fdc5-83e7-43fc-a19d-b2a9ac4f7e83
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_1e5dee6b.jpg
+map_normal textures/n_ddn_n_4.jpg
+map_ao textures/ao_ao_4.jpg
+
+newmtl 412232d3-1af1-4096-a62a-e816491281a5
+Kd 1.000 1.000 1.000
+Ks 0.400 0.400 0.400
+Ns 255
+Ke 0.000 0.000 0.000
+map_Kd textures/glass_lights_atlas_d_d.jpg
+map_Ks textures/glass_lights_atlas_s_s.jpg
+map_normal textures/glass_lights_atlas_ddn_n.jpg
+
+newmtl d10dde5b-802c-49be-b3ed-f11c95430b69
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_448405c4.jpg
+map_normal textures/n_ddn_n_3.jpg
+map_ao textures/ao_ao_3.jpg
+
+newmtl a0f187a5-d4ca-4aa6-9076-9b6b015b794d
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_d7d98fa9.jpg
+map_normal textures/n_ddn_n_4.jpg
+map_ao textures/ao_ao_4.jpg
+
+newmtl 9f34ec76-9362-4a71-a0e3-85f755cda22c
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_36c26269.jpg
+map_normal textures/n_ddn_n_5.jpg
+map_ao textures/ao_ao_5.jpg
+
+newmtl ec63fafb-05d6-4402-b3e9-1b40bde90f9d
+Kd 1.000 1.000 1.000
+Ks 0.400 0.400 0.400
+Ns 255
+Ke 0.000 0.000 0.000
+map_Kd textures/glass_lights_atlas_d_d.jpg
+map_Ks textures/glass_lights_atlas_s_s.jpg
+map_normal textures/glass_lights_atlas_ddn_n.jpg
+
+newmtl 8b0cd729-0fd3-4e48-be01-b5fe4010ef96
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_af70a110.jpg
+map_normal textures/n_ddn_n_6.jpg
+map_ao textures/ao_ao_6.jpg
+
+newmtl 4947de4d-551a-4f16-9c73-3bb500717a23
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_af70a110.jpg
+map_normal textures/n_ddn_n_6.jpg
+map_ao textures/ao_ao_6.jpg
+
+newmtl 8a7039d3-08c0-4af4-af2a-6710fbc0ac9a
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_2fb03091.jpg
+map_normal textures/n_ddn_n_7.jpg
+map_ao textures/ao_ao_7.jpg
+
+newmtl 66d203dc-651f-4fe1-bccd-85c3bcb8d87c
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_9ce30f25.jpg
+map_normal textures/n_ddn_n_8.jpg
+map_ao textures/ao_ao_8.jpg
+
+newmtl ed70fd63-f673-4cd3-934f-5639fc931814
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_a2b5d4c5.jpg
+map_normal textures/n_ddn_n_9.jpg
+map_ao textures/ao_ao_9.jpg
+
+newmtl 4acc273b-983c-47a6-b745-28060fa031a7
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_a2b5d4c5.jpg
+map_normal textures/n_ddn_n_9.jpg
+map_ao textures/ao_ao_9.jpg
+
+newmtl 371444bd-75db-44a0-9cbc-6933687651a7
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_a2b5d4c5.jpg
+map_normal textures/n_ddn_n_9.jpg
+map_ao textures/ao_ao_9.jpg
+
+newmtl c04b7574-9127-4b1b-ae2f-44f852a057ca
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_a2b5d4c5.jpg
+map_normal textures/n_ddn_n_9.jpg
+map_ao textures/ao_ao_9.jpg
+
+newmtl b7f3bedb-f759-4927-89d8-28f95a7223f3
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl d1390f2c-1829-493f-b233-4d8ab442c3ef
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl 971d79ae-8535-4e83-b5c6-2556e1678125
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl 6a81c8c6-39a7-4e7e-b3c2-8b820f2ed8f4
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl e9c3ba82-1a95-4efb-ab32-7c6fe0ed1764
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl 7fa792b4-d777-4c3b-b36f-4a76553cd867
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl 3a7beb8c-6a8a-4fde-b67c-dc2953c9795e
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl 998f82ba-3686-4cff-9a59-29885acc3c5a
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl 03bcf18d-8b7f-498c-a3d7-0cb33e8dbfa0
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_eb95f3c5.jpg
+map_normal textures/n_ddn_n_10.jpg
+map_ao textures/ao_ao_10.jpg
+
+newmtl af3d6487-420e-4961-bcff-35185ab5b6d4
+Kd 1.000 1.000 1.000
+Ks 0.400 0.400 0.400
+Ns 255
+Ke 0.000 0.000 0.000
+map_Kd textures/sight_t90m_sight_basecolor_d.jpg
+map_Ks textures/glass_lights_atlas_s_s.jpg
+map_normal textures/glass_lights_atlas_ddn_n.jpg
+map_d textures/sight_t90m_sight_basecolor_a.png
+
+newmtl 57c0783c-c593-4d43-981c-03138f691a98
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_9c537710.jpg
+map_normal textures/n_ddn_n_11.jpg
+map_ao textures/ao_ao_11.jpg
+
+newmtl 18cec028-5d17-492b-b98c-483f465e2137
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_d01b32f3.jpg
+map_normal textures/n_ddn_n_12.jpg
+map_ao textures/ao_ao_12.jpg
+
+newmtl e8aa8235-1ec9-44a8-9903-d3118963b37d
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_0ca1a174.jpg
+map_normal textures/n_ddn_n_12.jpg
+map_ao textures/ao_ao_12.jpg
+
+newmtl ace11a8b-7988-43db-ad13-4c870c065b5a
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_157c8b01.jpg
+map_normal textures/n_ddn_n_13.jpg
+map_ao textures/ao_ao_13.jpg
+
+newmtl 6890c96d-6d25-4550-b6c4-1d061694925d
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_157c8b01.jpg
+map_normal textures/n_ddn_n_13.jpg
+map_ao textures/ao_ao_13.jpg
+
+newmtl 54b830b3-c8d2-497f-812a-98adf31214a8
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_067bb473.jpg
+map_normal textures/n_ddn_n_14.jpg
+map_ao textures/ao_ao_14.jpg
+
+newmtl e2a1d94e-2cdc-4add-a5b7-2941193a0391
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_067bb473.jpg
+map_normal textures/n_ddn_n_14.jpg
+map_ao textures/ao_ao_14.jpg
+
+newmtl 4afdbd75-3ac9-4d79-b5b8-c73605e4014c
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_067bb473.jpg
+map_normal textures/n_ddn_n_14.jpg
+map_ao textures/ao_ao_14.jpg
+
+newmtl b1a5e6a3-64cf-415d-b867-7c6233141d26
+Kd 1.000 1.000 1.000
+Ks 0.067 0.067 0.067
+Ns 30
+Ke 0.000 0.000 0.000
+map_Kd textures/id_diffuse_067bb473.jpg
+map_normal textures/n_ddn_n_14.jpg
+map_ao textures/ao_ao_14.jpg
+

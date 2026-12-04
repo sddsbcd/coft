@@ -1,0 +1,84 @@
+{
+  "coordinate": "vehicleRoot local: +X right, +Y up, -Z forward; yaw=0 hull frame; converted to mount local at turret/gun zero",
+  "views": [
+    {
+      "id": "gunner",
+      "name": "\u70ae\u624b\u955c",
+      "mount": "gun",
+      "pos": [
+        -0.027,
+        2.85,
+        -0.715
+      ],
+      "fov": 48,
+      "yaw": 0.0,
+      "pitch": 0.0
+    },
+    {
+      "id": "commander",
+      "name": "\u8f66\u957f\u7a97",
+      "mount": "turret",
+      "pos": [
+        0.901,
+        3.32,
+        1.801
+      ],
+      "fov": 60,
+      "yaw": 0.0,
+      "pitch": 0.0
+    },
+    {
+      "id": "driver",
+      "name": "\u9a7e\u9a76\u955c",
+      "mount": "hull",
+      "fov": 65,
+      "yaw": -2.0,
+      "pitch": -6.0,
+      "pos": [
+        -0.576,
+        2.0,
+        -0.983
+      ],
+      "hfov": 110
+    },
+    {
+      "id": "muzzle",
+      "name": "\u70ae\u53e3\u8ddf",
+      "mount": "gun",
+      "fov": 55,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "pos": [
+        -0.023,
+        2.5,
+        -0.378
+      ]
+    },
+    {
+      "id": "commander_pano",
+      "name": "\u8f66\u957f\u5168\u666f",
+      "mount": "turret",
+      "fov": 70,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "pos": [
+        -0.9,
+        3.18,
+        1.3
+      ]
+    },
+    {
+      "id": "commander_mg",
+      "name": "\u8f66\u957f\u673a\u67aa",
+      "mount": "turret",
+      "fov": 62,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "pos": [
+        0.754,
+        3.52,
+        2.922
+      ]
+    }
+  ]
+}

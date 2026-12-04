@@ -1,0 +1,149 @@
+{
+  "format": "coft-track-deform-v1",
+  "source": "tools/scan_track.py",
+  "frame": "vehicleRoot local: x lateral, y up, z longitudinal",
+  "meshes": [
+    "Object_11",
+    "Object_12",
+    "Object_13",
+    "Object_14",
+    "Object_3"
+  ],
+  "vertexCount": 39077,
+  "bbox": {
+    "x0": -2.1775,
+    "x1": 2.173,
+    "y0": 0.0,
+    "y1": 1.6844,
+    "z0": -2.8022,
+    "z1": 5.7399
+  },
+  "sides": {
+    "left": {
+      "xCenter": -1.8554,
+      "xMin": -2.1775,
+      "xMax": -1.5333
+    },
+    "right": {
+      "xCenter": 1.8509,
+      "xMin": 1.5289,
+      "xMax": 2.173
+    }
+  },
+  "deform": {
+    "cutY": 0.42,
+    "z0": -2.7422,
+    "z1": 5.6799,
+    "linkWidth": 0.42
+  },
+  "suspension": [
+    {
+      "name": "L1",
+      "fwd": 1.597,
+      "side": -1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "L2",
+      "fwd": 0.419,
+      "side": -1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "L3",
+      "fwd": -0.76,
+      "side": -1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "L4",
+      "fwd": -1.939,
+      "side": -1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "L5",
+      "fwd": -3.118,
+      "side": -1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "L6",
+      "fwd": -4.297,
+      "side": -1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "R1",
+      "fwd": 1.597,
+      "side": 1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "R2",
+      "fwd": 0.419,
+      "side": 1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "R3",
+      "fwd": -0.76,
+      "side": 1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "R4",
+      "fwd": -1.939,
+      "side": 1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "R5",
+      "fwd": -3.118,
+      "side": 1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    },
+    {
+      "name": "R6",
+      "fwd": -4.297,
+      "side": 1.897,
+      "radius": 0.438,
+      "travel": 0.263,
+      "springK": 300000,
+      "damperC": 40000
+    }
+  ]
+}
