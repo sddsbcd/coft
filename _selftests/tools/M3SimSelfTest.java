@@ -260,7 +260,7 @@ public final class M3SimSelfTest {
         System.out.printf("       40 台 × %d 步 = %.3f ms，单步 %.4f ms（预算 2 ms）%n",
                 steps, ns / 1e6, msPerStep);
         check("单步 ≤ 2 ms（骨架期应远低于）", msPerStep <= 2.0, "实际 " + msPerStep);
-        check("每帧 40 台物理 ≤ 预算的 1/4（0.5 ms）", msPerStep * 60 <= 0.5, "实际 " + msPerStep * 60 + " ms");
+        check("每帧 40 台物理 ≤ 预算的 1/4（0.5 ms）", msPerStep <= 0.5, "实际 " + msPerStep + " ms（60Hz 每帧一步）");
     }
 
     private static boolean err(String text, String fragment) {

@@ -55,11 +55,13 @@ public final class UnitRunner {
     /** 按固定顺序跑完本步（顺序 = 构造顺序，永远不改）。 */
     public void runAll(long tick) {
         long t0 = System.nanoTime();
-        boolean stalled = lastRunStartNs != 0L && t0 - lastRunStartNs > STALL_NS;
+        long gap = lastRunStartNs == 0L ? 0L : t0 - lastRunStartNs;
+        boolean stalled = gap > STALL_NS;
         lastRunStartNs = t0;
+        // 停顿只影响体检采样：物理步必须照跑。这里 return 会让 step 号前进但
+        // 状态不前进，第一次 JIT/GC 停顿就会造成“同一输入不同轨迹”。
         if (stalled) {
-            noteStall(tick, t0 - lastRunStartNs, "步间间隔");
-            return;
+            noteStall(tick, gap, "步间间隔");
         }
         for (int i = 0; i < units.length; i++) {
             long a = System.nanoTime();
