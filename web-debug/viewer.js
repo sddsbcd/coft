@@ -766,7 +766,7 @@
     viewAim = [];
     viewLocal = [];
     viewRoots = [];
-    const spec = await (await fetch('models/T-90SM/views.json?v=16', { cache: 'no-store' })).json();
+    const spec = await (await fetch('models/T-90SM/views.json?v=17', { cache: 'no-store' })).json();
     viewSpecs = spec.views || [];
     // 下拉顺序只从 views.json 来，避免 index.html 硬编码顺序和 id 错位（之前 driver/pano 就是这样反的）。
     const sel = $('viewSel');
@@ -1358,22 +1358,38 @@
 
   function renderDriverPost() {
     ensureDriverPost();
-    const size = new THREE.Vector2();
-    renderer.getDrawingBufferSize(size);
-    if (!driverRT || driverRT.width !== size.x || driverRT.height !== size.y) {
+    const W = innerWidth, H = innerHeight;
+    const targetAspect = camera.aspect; // 驾驶镜 110x65 => 2.241
+    // 真正的固定画幅：宽高比不随窗口漂；窗口不匹配时留边，但镜头角度不变。
+    let vw = W, vh = W / targetAspect;
+    if (vh > H) { vh = H; vw = H * targetAspect; }
+    const vx = (W - vw) * 0.5, vy = (H - vh) * 0.5;
+    const pr = renderer.getPixelRatio();
+    const tw = Math.max(1, Math.round(vw * pr));
+    const th = Math.max(1, Math.round(vh * pr));
+    if (!driverRT || driverRT.width !== tw || driverRT.height !== th) {
       if (driverRT) driverRT.dispose();
-      driverRT = new THREE.WebGLRenderTarget(size.x, size.y, {
+      driverRT = new THREE.WebGLRenderTarget(tw, th, {
         minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat, depthBuffer: true
       });
     }
+    // 先清整屏黑边，再把场景渲染到固定 2.241:1 的 target。
+    renderer.autoClear = true;
     renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, innerWidth, innerHeight);
+    renderer.setViewport(0, 0, W, H);
+    renderer.setClearColor(0x0b0f14, 1);
+    renderer.clear();
     renderer.setRenderTarget(driverRT);
+    renderer.setViewport(0, 0, vw, vh);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
+    // 后处理只画在 letterbox 视口内；畸变是镜头效果，不是画幅拉伸。
     driverPostMat.uniforms.tDiffuse.value = driverRT.texture;
-    driverPostMat.uniforms.uAspect.value = camera.aspect;
+    driverPostMat.uniforms.uAspect.value = targetAspect;
+    renderer.setViewport(vx, vy, vw, vh);
+    renderer.setScissor(vx, vy, vw, vh);
+    renderer.setScissorTest(true);
     renderer.render(driverPostScene, driverPostCam);
   }
 
