@@ -18,11 +18,6 @@
   let gunElevSign = 1, gunRecoilSign = 1;
   let physPrev = null, physNext = null, renderStep = 0;
   const t90TrackMats = [];
-  const t90TrackMeshes = [];
-  let trackChain = null, trackChainSides = [], showChain = false;
-  let trackDeformGroup = null, trackDeformMeshes = [], showTrackDeform = true;
-  let trackCfg = null, trackDeformBase = [];
-  let wheelDeformMeshes = [], wheelRestComp = null, physWheels = null, wheelCfg = null;
   let hullArmor, turretArmor, hullParts, turretParts;
   let armorBoxes = [], partSpheres = [];
   let rig = null, rigText = '';
@@ -154,7 +149,7 @@
       shader.fragmentShader = 'uniform float uTrackPhase;\nvarying vec3 vTrackLocal;\n' + shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-  float tp = fract((vTrackLocal.z - uTrackPhase) * 1.25);
+  float tp = fract((vTrackLocal.y - uTrackPhase) * 1.25);
   float tread = smoothstep(0.18, 0.30, tp) * smoothstep(0.72, 0.56, tp);
   diffuseColor.rgb *= mix(1.0, 0.48, tread);`
       );
@@ -365,8 +360,6 @@
 
       try { await loadViews(); } catch (e) { console.warn('views', e); }
       try { await loadSuspensionVisual(); } catch (e) { console.warn('susp', e); }
-      try { await buildTrackDeform(); } catch (e) { console.warn('deform', e); }
-      try { await buildWheelDeform(); } catch (e) { console.warn('wheel', e); }
       setViewMode(0);
 
       setT90Mode(true);
@@ -685,354 +678,6 @@
   }
 
   /** 读 suspension.json，画支撑点/带体中心线；仅调试显示，不参与物理。 */
-  /** 物理速度驱动、按地形接触点变形的 3D 履带链节。 */
-  function buildTrackChain() {
-    if (!t90) return;
-    const box = new THREE.Box3();
-    t90TrackMeshes.length = 0;
-    t90.traverse(o => {
-      if (!o.isMesh || !o.material || !/track/i.test(o.material.name || '')) return;
-      box.expandByObject(o);
-      t90TrackMeshes.push(o);
-    });
-    if (box.isEmpty()) return;
-    // 世界 bbox → vehicleRoot 局部
-    const c = new THREE.Vector3();
-    const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
-      c.set(x, y, z); vehicleRoot.worldToLocal(c);
-      lo.min(c); hi.max(c);
-    }
-    const z0 = lo.z + .06, z1 = hi.z - .06;
-    const y0 = lo.y + .06, y1 = Math.min(hi.y - .08, y0 + 1.45);
-    if (z1 - z0 < 1.5 || y1 - y0 < .25) return;
-    const sideX = Math.abs(suspPoints.length ? suspPoints[0].side : 1.887);
-    const width = Math.min(.62, Math.max(.42, (hi.x - lo.x) * .16));
-    const linkLen = .36, thick = .10;
-    const geo = new THREE.BoxGeometry(width, thick, linkLen);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x252b30, metalness: .65, roughness: .52 });
-    const group = new THREE.Group(); group.name = 'trackChain3D';
-    const dummy = new THREE.Object3D();
-    const ray = new THREE.Raycaster();
-    const down = new THREE.Vector3(0, -1, 0);
-    const tmp = new THREE.Vector3();
-    const count = 44;
-
-    function groundLocal(x, z, fallback) {
-      if (!terrainMap) return fallback;
-      const origin = tmp.set(x, 4.0, z);
-      vehicleRoot.localToWorld(origin);
-      ray.set(origin, down);
-      const hit = ray.intersectObject(terrainMap, true)[0];
-      if (!hit) return fallback;
-      const p = vehicleRoot.worldToLocal(hit.point.clone());
-      return p.y + .06;
-    }
-
-    function makePath(x) {
-      const pts = [];
-      const N = 10;
-      const yFront = groundLocal(x, z0, y0);
-      const yRear = groundLocal(x, z1, y0);
-      for (let i = 0; i <= N; i++) {
-        const z = z0 + (z1 - z0) * i / N;
-        pts.push({ y: groundLocal(x, z, y0), z });
-      }
-      const topY = Math.max(y1, yFront + .25, yRear + .25);
-      // 后弧形：从接地后端抬到履带顶
-      const rr = Math.max(.12, (topY - yRear) * .5);
-      const ycR = (topY + yRear) * .5;
-      for (let k = 1; k <= 10; k++) {
-        const a = -Math.PI * .5 + Math.PI * k / 10;
-        pts.push({ y: ycR + rr * Math.sin(a), z: z1 + rr * Math.cos(a) });
-      }
-      // 顶带：后 → 前
-      for (let k = 1; k <= N; k++) {
-        const z = z1 + (z0 - z1) * k / N;
-        pts.push({ y: topY, z });
-      }
-      // 前弧形：顶 → 接地前端
-      const rf = Math.max(.12, (topY - yFront) * .5);
-      const ycF = (topY + yFront) * .5;
-      for (let k = 1; k <= 10; k++) {
-        const a = Math.PI * .5 - Math.PI * k / 10;
-        pts.push({ y: ycF + rf * Math.sin(a), z: z0 + rf * Math.cos(a) });
-      }
-      const seg = [], cum = [0];
-      for (let i = 0; i < pts.length - 1; i++) {
-        const dy = pts[i + 1].y - pts[i].y, dz = pts[i + 1].z - pts[i].z;
-        const l = Math.hypot(dy, dz);
-        seg.push(l); cum.push(cum[i] + l);
-      }
-      return { pts, seg, cum, total: cum[cum.length - 1] };
-    }
-
-    function at(path, s) {
-      s = ((s % path.total) + path.total) % path.total;
-      let i = 0;
-      while (i < path.seg.length - 1 && path.cum[i + 1] < s) i++;
-      const l = Math.max(1e-6, path.seg[i]);
-      const t = Math.min(1, Math.max(0, (s - path.cum[i]) / l));
-      const a = path.pts[i], b = path.pts[i + 1];
-      const dy = (b.y - a.y) / l, dz = (b.z - a.z) / l;
-      return { y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, ty: dy, tz: dz };
-    }
-
-    function addSide(x) {
-      const inst = new THREE.InstancedMesh(geo, mat, count);
-      inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      inst.frustumCulled = false;
-      group.add(inst);
-      trackChainSides.push({ mesh: inst, x, path: makePath(x) });
-    }
-    addSide(-sideX); addSide(sideX);
-
-    function update() {
-      for (const side of trackChainSides) {
-        const path = makePath(side.x);
-        for (let i = 0; i < count; i++) {
-          const p = at(path, i * path.total / count + trackPhase);
-          dummy.position.set(side.x, p.y, p.z);
-          dummy.rotation.set(Math.atan2(p.ty, p.tz), 0, 0, 'XYZ');
-          dummy.updateMatrix();
-          side.mesh.setMatrixAt(i, dummy.matrix);
-        }
-        side.mesh.instanceMatrix.needsUpdate = true;
-      }
-    }
-    group.userData.update = update;
-    update();
-    vehicleRoot.add(group);
-    trackChain = group;
-    for (const m of t90TrackMeshes) m.visible = !showChain;
-    trackChain.visible = showChain && t90Mode;
-    report('CHAIN 3D links=' + Math.round(count * 2) + ' side=' + sideX.toFixed(2));
-  }
-
-  function setChainVisible(on) {
-    showChain = !!on;
-    if (trackChain) trackChain.visible = showChain && t90Mode;
-    for (const m of t90TrackMeshes) m.visible = !showChain;
-    updateHud(true);
-  }
-
-  /** 读离线扫描结果；没有则回退到原网格 bbox（不崩）。 */
-  async function loadTrackCfg() {
-    try {
-      const r = await fetch('../vehicles/_external/t90sm/track.json?v=1', { cache: 'no-store' });
-      if (r.ok) trackCfg = await r.json();
-    } catch (_) {}
-  }
-
-  /** 原履带几何 → vehicleRoot 局部的可变网格。上圆保持刚体，下方带按地面重排。 */
-  async function buildTrackDeform() {
-    if (!t90 || trackDeformGroup) return;
-    await loadTrackCfg();
-    t90TrackMeshes.length = 0;
-    const worldBox = new THREE.Box3();
-    t90.traverse(o => {
-      if (!o.isMesh || !o.material || !/track/i.test(o.material.name || '')) return;
-      t90TrackMeshes.push(o);
-      worldBox.expandByObject(o);
-    });
-    if (!t90TrackMeshes.length || worldBox.isEmpty()) return;
-
-    // bbox → vehicleRoot 局部（兼容物理首帧已转过的情况）
-    const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
-    const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
-    const c = new THREE.Vector3();
-    for (const x of [worldBox.min.x, worldBox.max.x])
-      for (const y of [worldBox.min.y, worldBox.max.y])
-        for (const z of [worldBox.min.z, worldBox.max.z]) {
-          c.set(x, y, z); vehicleRoot.worldToLocal(c); lo.min(c); hi.max(c);
-        }
-    const cfg = trackCfg && trackCfg.deform ? trackCfg : {
-      bbox: { x0: lo.x, x1: hi.x, y0: lo.y, y1: hi.y, z0: lo.z, z1: hi.z },
-      sides: {
-        left: { xCenter: -Math.max(.5, (hi.x - lo.x) * .43) },
-        right: { xCenter: Math.max(.5, (hi.x - lo.x) * .43) }
-      },
-      deform: { cutY: lo.y + Math.min(.42, Math.max(.26, (hi.y-lo.y)*.28)), z0: lo.z, z1: hi.z }
-    };
-    const bbox = cfg.bbox;
-    const dcfg = cfg.deform;
-    const group = new THREE.Group(); group.name = 'trackDeform';
-    const converted = [];
-    for (const src of t90TrackMeshes) {
-      src.updateMatrixWorld(true);
-      const geo = src.geometry.clone();
-      const pos = geo.attributes.position;
-      if (!pos) continue;
-      const base = new Float32Array(pos.array.length);
-      const v = new THREE.Vector3();
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i);
-        src.localToWorld(v);
-        vehicleRoot.worldToLocal(v);
-        pos.setXYZ(i, v.x, v.y, v.z);
-        base[i*3] = v.x; base[i*3+1] = v.y; base[i*3+2] = v.z;
-      }
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, src.material);
-      m.frustumCulled = false;
-      m.name = (src.name || 'track') + '_deform';
-      group.add(m);
-      converted.push({ src, mesh: m, pos, base, material: src.material });
-    }
-    if (!converted.length) return;
-    vehicleRoot.add(group);
-    trackDeformGroup = group;
-    trackDeformMeshes = converted;
-    for (const e of converted) e.src.visible = !showTrackDeform;
-    group.visible = showTrackDeform && t90Mode;
-    report('TRACK DEFORM cfg=' + (trackCfg ? 'track.json' : 'bbox') + ' meshes=' + converted.length + ' cut=' + dcfg.cutY.toFixed(2));
-    updateTrackDeform(0);
-  }
-
-  async function loadWheelCfg() {
-    try {
-      const r = await fetch('../vehicles/_external/t90sm/wheels.json?v=1', { cache: 'no-store' });
-      if (r.ok) wheelCfg = await r.json();
-    } catch (_) {}
-  }
-
-  /** 原车体/轮组顶点按悬挂压缩量做垂直位移；优先用冷存顶点索引。 */
-  async function buildWheelDeform() {
-    if (!t90 || !suspPoints.length || wheelDeformMeshes.length) return;
-    await loadWheelCfg();
-    const up = new THREE.Vector3();
-    const p = new THREE.Vector3(), q = new THREE.Vector3();
-    const addRec = (o, groups) => {
-      const geo = o.geometry, pos = geo.attributes.position;
-      if (!pos || !groups.length) return;
-      const base = new Float32Array(pos.array);
-      // vehicleRoot 的 +Y 在 mesh local 中的方向（模型局部固定）。
-      p.set(0, 0, 0); vehicleRoot.localToWorld(p); o.worldToLocal(p);
-      q.set(0, 1, 0); vehicleRoot.localToWorld(q); o.worldToLocal(q);
-      up.subVectors(q, p).normalize();
-      const rec = { mesh: o, geo, pos, base, groups: [] };
-      for (const g of groups) {
-        if (!Array.isArray(g.indices) || !g.indices.length) continue;
-        rec.groups.push({ wheel: g.wheel | 0, idx: g.indices, up: up.clone() });
-      }
-      if (rec.groups.length) wheelDeformMeshes.push(rec);
-    };
-    if (wheelCfg && Array.isArray(wheelCfg.meshes)) {
-      for (const mcfg of wheelCfg.meshes) {
-        const o = t90.getObjectByName(mcfg.name);
-        if (o && o.isMesh) addRec(o, mcfg.groups || []);
-      }
-    }
-    // 没有冷存索引才回退：运行时按悬挂点附近顶点分组。
-    if (!wheelDeformMeshes.length) {
-      t90.traverse(o => {
-        if (!o.isMesh || !o.material || /track/i.test(o.material.name || '')) return;
-        const pos = o.geometry.attributes.position;
-        if (!pos) return;
-        const v = new THREE.Vector3(), groups = [];
-        for (let wi = 0; wi < suspPoints.length; wi++) {
-          const sp = suspPoints[wi], cx = sp.side, cy = 0.52, cz = -sp.fwd;
-          const idx = [];
-          for (let i = 0; i < pos.count; i++) {
-            v.fromBufferAttribute(pos, i); o.localToWorld(v); vehicleRoot.worldToLocal(v);
-            if (Math.sign(v.x) !== Math.sign(cx) || Math.abs(v.x-cx) > .62 || Math.abs(v.z-cz) > .62) continue;
-            const dy = v.y - cy;
-            if (dy*dy + (v.z-cz)*(v.z-cz) > (sp.radius*1.15)**2) continue;
-            idx.push(i);
-          }
-          if (idx.length) groups.push({ wheel: wi, indices: idx });
-        }
-        addRec(o, groups);
-      });
-    }
-    if (!wheelDeformMeshes.length) return;
-    wheelRestComp = null;
-    report('WHEEL DEFORM cfg=' + (wheelCfg ? 'wheels.json' : 'scan') + ' verts=' +
-      wheelDeformMeshes.reduce((n,r)=>n+r.groups.reduce((m,g)=>m+g.idx.length,0),0));
-  }
-
-  function updateWheelDeform() {
-    if (!physWheels || !physWheels.length || !wheelDeformMeshes.length) return;
-    if (!wheelRestComp) wheelRestComp = physWheels.map(w => w.comp || 0);
-    const now = performance.now();
-    for (const rec of wheelDeformMeshes) {
-      const pos = rec.pos, base = rec.base;
-      for (const g of rec.groups) {
-        const w = physWheels[g.wheel];
-        const d = w ? (w.comp - wheelRestComp[g.wheel]) : 0;
-        const dy = Math.max(-0.25, Math.min(0.25, d));
-        for (const i of g.idx) {
-          pos.setXYZ(i,
-            base[i*3] + g.up.x * dy,
-            base[i*3+1] + g.up.y * dy,
-            base[i*3+2] + g.up.z * dy);
-        }
-      }
-      pos.needsUpdate = true;
-      if (!rec.normalAt || now - rec.normalAt > 120) { rec.geo.computeVertexNormals(); rec.normalAt = now; }
-    }
-  }
-
-  function setTrackDeformVisible(on) {
-    showTrackDeform = !!on;
-    if (trackDeformGroup) trackDeformGroup.visible = showTrackDeform && t90Mode;
-    for (const e of trackDeformMeshes) e.src.visible = !showTrackDeform;
-    updateHud(true);
-  }
-
-  const _trackRay = new THREE.Raycaster();
-  const _trackDown = new THREE.Vector3(0, -1, 0);
-  const _trackTmp = new THREE.Vector3();
-  const _trackHit = new THREE.Vector3();
-  let _trackNormalsAt = 0;
-
-  function trackGroundLocal(x, z, fallback) {
-    if (!terrainMap) return fallback;
-    _trackTmp.set(x, 6.0, z);
-    vehicleRoot.localToWorld(_trackTmp);
-    _trackRay.set(_trackTmp, _trackDown);
-    const hit = _trackRay.intersectObject(terrainMap, true)[0];
-    if (!hit) return fallback;
-    _trackHit.copy(hit.point);
-    vehicleRoot.worldToLocal(_trackHit);
-    return _trackHit.y + .035;
-  }
-
-  function updateTrackDeform(now) {
-    if (!trackDeformGroup || !showTrackDeform || !trackCfg) return;
-    const bb = trackCfg.bbox, df = trackCfg.deform;
-    const z0 = df.z0, z1 = df.z1, y0 = bb.y0;
-    const N = 14;
-    const pl = new Float32Array(N + 1), pr = new Float32Array(N + 1);
-    const xl = trackCfg.sides.left.xCenter, xr = trackCfg.sides.right.xCenter;
-    for (let i = 0; i <= N; i++) {
-      const z = z0 + (z1 - z0) * i / N;
-      pl[i] = trackGroundLocal(xl, z, y0);
-      pr[i] = trackGroundLocal(xr, z, y0);
-    }
-    function at(arr, z) {
-      const t = Math.min(1, Math.max(0, (z - z0) / Math.max(1e-6, z1 - z0))) * N;
-      const i = Math.min(N - 1, Math.floor(t)), f = t - i;
-      return arr[i] * (1 - f) + arr[i + 1] * f;
-    }
-    for (const e of trackDeformMeshes) {
-      const pos = e.pos, base = e.base;
-      for (let i = 0; i < pos.count; i++) {
-        const bx = base[i*3], by = base[i*3+1], bz = base[i*3+2];
-        if (by <= df.cutY && bz >= z0 && bz <= z1) {
-          const ground = bx < 0 ? at(pl, bz) : at(pr, bz);
-          pos.setY(i, ground);
-        } else {
-          pos.setY(i, by);
-        }
-      }
-      pos.needsUpdate = true;
-      // 法线更新最多 10Hz，避免 39k 顶点每帧重算。
-      if (now - _trackNormalsAt > 100) e.mesh.geometry.computeVertexNormals();
-    }
-    if (now - _trackNormalsAt > 100) _trackNormalsAt = now;
-  }
-
   async function loadSuspensionVisual() {
     let d;
     try { d = await (await fetch('models/T-90SM/suspension.json?v=4', { cache: 'no-store' })).json(); }
@@ -1224,8 +869,6 @@
     if (t90) t90.visible = on;
     if (t90Turret) t90Turret.visible = on;
     if (suspGroup) suspGroup.visible = on && showSusp;
-    if (trackChain) trackChain.visible = on && showChain;
-    if (trackDeformGroup) trackDeformGroup.visible = on && showTrackDeform;
     car.visible = !on;
     if (MSG && on) MSG.style.display = 'none';
     const b = $('bModel');
@@ -1504,7 +1147,6 @@
       if (code === 'KeyW') { wire = !wire; [vehicleRoot, t90, t90Turret].forEach(g => g && g.traverse(o => { if (o.isMesh && o.material) o.material.wireframe = wire; })); }
       if (code === 'KeyH') { showHud = !showHud; HUD.style.display = showHud ? 'block' : 'none'; }
       if (code === 'KeyK') { loadTestMap(); }
-      if (code === 'KeyL') { setTrackDeformVisible(!showTrackDeform); }
       if (code === 'KeyJ') { showSusp = !showSusp; if (suspGroup) suspGroup.visible = showSusp && t90Mode; const se=$('suspEdit'); if (se) se.style.display = showSusp ? 'grid' : 'none'; }
       if (/^Digit[1-6]$/.test(code)) setViewMode(+code.slice(5));
       if (code === 'Digit0') setViewMode(0);
@@ -1551,8 +1193,6 @@
     $('bWire').onclick = () => key('KeyW');
     $('bHud').onclick = () => key('KeyH');
     $('bMap').onclick = () => loadTestMap();
-    $('bChain').onclick = () => setTrackDeformVisible(!showTrackDeform);
-    const bcf = $('bChainFloat'); if (bcf) bcf.onclick = () => setTrackDeformVisible(!showTrackDeform);
     $('bSusp').onclick = () => key('KeyJ');
     if ($('bFire')) $('bFire').onclick = () => fireAmmo();
     if ($('suspSel')) $('suspSel').onchange = e => { suspSel = +e.target.value; rebuildSuspVisual(); };
@@ -1591,7 +1231,6 @@
   }
 
   function applyPhysics(st) {
-    physWheels = Array.isArray(st.wheels) ? st.wheels : null;
     if (!st) return;
     physState = st;
     physPrev = physNext || st;
@@ -1768,9 +1407,6 @@
     if (t90Mode) {
       // 物理速度积分成履带位移；正反车都能看见链节/花纹前后走。
       trackPhase -= driveSpeed * dt;
-      if (showChain && trackChain && trackChain.userData.update) trackChain.userData.update();
-      if (showTrackDeform) updateTrackDeform();
-      updateWheelDeform();
     }
     if (t90TrackMats.length) {
       for (const m of t90TrackMats) {
@@ -1894,7 +1530,7 @@
       `Turret     local ${turretYaw.toFixed(1)}°  world ${((driveYaw * 180 / Math.PI + turretYaw + 540) % 360).toFixed(1)}°  body ${(driveYaw * 180 / Math.PI).toFixed(1)}°  ${spin ? '<span class="ok">spinning</span>' : '<span class="warn">idle</span>'}  parent ${t90Mode ? (t90Turret && t90Turret.parent === vehicleRoot ? 'vehicleRoot' : '?') : (turretPivot && turretPivot.parent === car ? 'car' : '?')}\n` +
       `Drive      ${Math.abs(driveSpeed * 3.6).toFixed(1)} km/h   heading ${(driveYaw * 180 / Math.PI).toFixed(1)}°   fwd ${fwdSign < 0 ? '-Z' : '+Z'}\n` +
       `Physics    ${physicsMode ? (physOk ? '<span class="ok">8092 live</span>' : '<span class="warn">8092 offline</span>') : '<span class="warn">kinematic</span>'}   turretCmd ${turretCommand.toFixed(1)}°\n` +
-      `Tracks     ${t90Mode ? (t90TrackMats.length ? 'UV+phase' : 'no track material') : 'merged mesh (static)'}   Deform ${trackDeformGroup ? (showTrackDeform ? 'on' : 'off') : '-'}   Susp ${suspGroup ? (showSusp ? 'on' : 'off') : '-'}   Map ${terrainMap ? (showMap ? 'test_range' : 'off') : '-'}\n` +
+      `Tracks     ${t90Mode ? (t90TrackMats.length ? 'UV+phase' : 'no track material') : 'merged mesh (static)'}   Susp ${suspGroup ? (showSusp ? 'on' : 'off') : '-'}   Map ${terrainMap ? (showMap ? 'test_range' : 'off') : '-'}\n` +
       `View       ${viewMode ? (viewSpecs[viewMode-1] ? viewSpecs[viewMode-1].name + ' [' + viewMount(viewSpecs[viewMode-1]) + '→' + (viewRoots[viewMode-1] ? viewRoots[viewMode-1].name : '?') + ']' : viewMode) : 'free'}   edit ${viewSpecs[editView-1] ? viewSpecs[editView-1].name : editView}   dots ${showViewDots ? 'on' : 'off'}   (1-6 / 下拉)
 ` +
       `Camera     ${followCam ? 'follow' : 'free'}  yaw ${yawCam.toFixed(2)}  pitch ${pitchCam.toFixed(2)}  dist ${dist.toFixed(2)}\n` +

@@ -1,3 +1,5 @@
+[注意] 本索引生成于 2026-12-04 清理前；track.json/wheels.json、scan_track.py、scan_wheels.py、vehicles/_external/t90sm 已在提交后删除。
+
 ================================================================================
 COFT 项目文件清单 / 只读审计
 项目根：/home/coft

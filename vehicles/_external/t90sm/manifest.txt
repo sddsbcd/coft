@@ -1,3 +1,0 @@
-id = t90sm
-name = T-90SM external (track scan)
-kind = vehicle

@@ -24,10 +24,6 @@
   #bar button { background:#10202e; color:#cfe8ff; border:1px solid #2c4a63;
     border-radius:7px; padding:8px 10px; font:12px ui-monospace,monospace; }
   #bar button:active { background:#1b3a52; }
-  #bChainFloat { position:fixed; left:50%; top:10px; transform:translateX(-50%); z-index:6; display:block;
-    background:#103b2b; color:#8dffbd; border:1px solid #2c8b60; border-radius:7px;
-    padding:8px 12px; font:12px ui-monospace,monospace; cursor:pointer; }
-  #bChainFloat:active { background:#1b6b48; }
   #msg { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
     color:#9fb3c8; background:#0b0f14; font-size:14px; }
   #hint { bottom:118px; }
@@ -48,7 +44,6 @@
 <div id="bar">
   <button id="bModel">T-90</button>
   <button id="bMap">测试地图</button>
-  <button id="bChain">履带形变</button>
   <button id="bArmor">装甲</button>
   <button id="bParts">部件</button>
   <button id="bSpin">转炮塔</button>
@@ -81,7 +76,6 @@
   <button data-sadj="gapx-">间距X-</button><button data-sadj="gapx+">间距X+</button>
   <button data-sadj="gapz-">间距Z-</button><button data-sadj="gapz+">间距Z+</button>
 </div>
-<button id="bChainFloat" title="原履带地形形变 (L)">履带形变</button>
 <div id="hint">拖动旋转 · 滚轮/双指缩放 · 方向键驾驶 · Q/E 炮塔 · PageUp/PageDown 炮口 · 视角微调面板 · 1/2/3/4 视角 · M 视角标点 · R 后坐 · C 跟随 · 物理 切物理/运动学 · A 装甲 · P 部件 · T 自动转塔 · F 开火 · W 线框 · H HUD · X 复位</div>
 <div id="pad" aria-label="驾驶">
   <button class="blank"></button><button data-key="ArrowUp">▲</button><button class="blank"></button>
@@ -95,6 +89,6 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OBJLoader.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
-<script src="viewer.js?v=99"></script>
+<script src="viewer.js?v=100"></script>
 </body>
 </html>

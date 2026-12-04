@@ -1030,20 +1030,6 @@ up       = cross(dir, right)
 - 测试地图 `maps/test_range` 是正式 map 包，并增加边界土堤；仍作为 CC0 兜底地图。
 - web-debug/DebugServer 仍是旁路，不进入生产依赖。
 
-### 19.37 3D 履带链节
-
-- `web-debug` 的 T-90 增加可切换 3D 链节层：左右两条 `InstancedMesh`，链节沿闭合履带路径运动。
-- 链节相位来自物理速度积分；底部路径每帧对测试地图做向下射线采样，按地面高度重建，因此上坡/下坡/起伏会改变链路形状。
-- 顶部仍按车体局部履带高度；车体 pitch/roll/ground 由物理状态驱动。
-- `L` 切换 3D 链节/原贴图履带；原履带在 3D 模式隐藏。
-
-### 19.37 原履带形变与冷存扫描
-
-- `tools/scan_track.py`：离线读取 T-90 track mesh 与 scan/suspension，输出 `vehicles/_external/t90sm/track.json`（vehicleRoot 局部 bbox、左右轨中心、下方带 cutY、纵向范围、悬挂点）。
-- 运行时 `viewer.js` 只读 `track.json` 做原履带几何顶点形变；上圆保持刚体，下方带按测试地图高度剖面重排，保留原材质/UV/贴图。
-- 没有 `track.json` 才回退原网格 bbox；没有地图时下半带保持原高度，不崩。
-- `L`/“履带形变”切换原履带与形变副本；旧的外挂 3D 链节已停用。
-
 ### 19.38 调试入口收回 Hub 时间源
 
 - `DebugServer` 不再自己 `pumpTo(currentStep()+1)`；改为 `Hub.start()` + `PhysicsWorker.start()`。
@@ -1052,9 +1038,10 @@ up       = cross(dir, right)
 - 物理步号由 Hub 墙钟固定 60Hz 推进，渲染/HTTP 频率不影响物理推进；渲染只做快照插值。
 - 审计：空闲约 62.5 step/s；油门/炮塔/Reset 命令正常。
 
-### 19.39 悬挂轮组视觉边界
 
-- 物理 `Chassis.wheels` 已有每轮 `compression/travel/contact`；DebugServer `/state` 输出 `wheels[]` 快照。
-- `tools/scan_wheels.py` 离线按悬挂点选轮组附近顶点，冷存 `vehicles/_external/t90sm/wheels.json`；运行时只按索引搬顶点，不再运行时扫描。
-- `viewer.js` 的 `buildWheelDeform/updateWheelDeform` 用压缩量做原车体轮组垂直位移；没有 `wheels.json` 才回退运行时边界分组。
-- 这是“悬挂数据 → 视觉轮组”单独模块；履带形变和轮组形变共享悬挂/地面数据，但互不直接修改对方。
+### 19.40 清理错误视觉旁路
+
+- 删除 web-debug 里的 3D 链节、履带射线吸地、轮组顶点猜测，以及 track.json/wheels.json 伪数据源。
+- T-90 恢复原履带/原轮组；履带只保留贴图/相位，不再自行找地面。
+- DebugServer 不再输出 wheels[] 调试字段；Hub 时间源和 Command.RESET 保留。
+- 规则：轮组/履带表现必须消费物理悬挂快照，不能由渲染层猜地形或猜顶点。

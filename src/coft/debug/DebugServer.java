@@ -105,18 +105,11 @@ public final class DebugServer {
         car = clampCar(w, car);
         RigBody b = w.body(car);
         float terrainY = terrain.heightAt(b.x, b.z);
-        StringBuilder wheels = new StringBuilder();
-        for (coft.sim.Suspension sw : w.chassis(car).wheels) {
-            if (wheels.length() > 0) wheels.append(',');
-            wheels.append(String.format(java.util.Locale.ROOT,
-                    "{\"fwd\":%.4f,\"side\":%.4f,\"r\":%.4f,\"comp\":%.4f,\"travel\":%.4f,\"contact\":%s}",
-                    sw.localFwd, sw.localSide, sw.radius, sw.compression, sw.travel, sw.contact));
-        }
         return String.format(java.util.Locale.ROOT,
                 "{\"x\":%.4f,\"ground\":%.4f,\"z\":%.4f,\"yaw\":%.4f,\"pitch\":%.4f,\"roll\":%.4f,"
-                        + "\"speed\":%.4f,\"turret\":%.4f,\"elev\":%.4f,\"step\":%d,\"wheels\":[%s]}",
+                        + "\"speed\":%.4f,\"turret\":%.4f,\"elev\":%.4f,\"step\":%d}",
                 b.x, terrainY, b.z, b.yaw, w.chassis(car).pitch, w.chassis(car).roll,
-                b.speed, w.gun(car).servo.yawDeg, w.gun(car).servo.elevDeg, w.currentStep(), wheels);
+                b.speed, w.gun(car).servo.yawDeg, w.gun(car).servo.elevDeg, w.currentStep());
     }
 
     private static void readInput(HttpExchange ex) throws IOException {
