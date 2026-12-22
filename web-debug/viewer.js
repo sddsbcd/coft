@@ -14,6 +14,7 @@
   let suspGroup = null, showSusp = false, suspPoints = [], suspSel = -1, suspOffset = 0;
   let terrainMap = null, showMap = false, mapLoading = false;
   let trackPhase = 0;
+  let charMode = false, charRoot = null, charYaw = 0, charSpeed = 0, charFootOffset = 0, charLoading = false;
   let driverRT = null, driverPostScene = null, driverPostCam = null, driverPostMat = null;
   let gunElevSign = 1, gunRecoilSign = 1;
   let physPrev = null, physNext = null, renderStep = 0;
@@ -1147,6 +1148,7 @@
       if (code === 'KeyW') { wire = !wire; [vehicleRoot, t90, t90Turret].forEach(g => g && g.traverse(o => { if (o.isMesh && o.material) o.material.wireframe = wire; })); }
       if (code === 'KeyH') { showHud = !showHud; HUD.style.display = showHud ? 'block' : 'none'; }
       if (code === 'KeyK') { loadTestMap(); }
+      if (code === 'KeyB') { loadCharacter(); }
       if (code === 'KeyJ') { showSusp = !showSusp; if (suspGroup) suspGroup.visible = showSusp && t90Mode; const se=$('suspEdit'); if (se) se.style.display = showSusp ? 'grid' : 'none'; }
       if (/^Digit[1-6]$/.test(code)) setViewMode(+code.slice(5));
       if (code === 'Digit0') setViewMode(0);
@@ -1157,11 +1159,16 @@
       updateHud(true);
     };
     const driveKey = (code) => code.startsWith('Arrow') || code === 'Space' || code === 'ShiftLeft' || code === 'KeyQ' || code === 'KeyE' || code === 'PageUp' || code === 'PageDown';
+    const charKey = (code) => charMode && (code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD');
     addEventListener('keydown', e => {
+      if (charKey(e.code)) { e.preventDefault(); keys[e.code] = true; return; }
       if (driveKey(e.code)) { e.preventDefault(); keys[e.code] = true; }
       if (!e.repeat) key(e.code);
     });
-    addEventListener('keyup', e => { if (driveKey(e.code)) { e.preventDefault(); keys[e.code] = false; } });
+    addEventListener('keyup', e => {
+      if (charKey(e.code)) { e.preventDefault(); keys[e.code] = false; return; }
+      if (driveKey(e.code)) { e.preventDefault(); keys[e.code] = false; }
+    });
     document.querySelectorAll('[data-key]').forEach(btn => {
       const k = btn.dataset.key;
       const on = (e) => { e.preventDefault(); keys[k] = true; try { btn.setPointerCapture(e.pointerId); } catch (_) {} };
@@ -1192,6 +1199,7 @@
     hold('bGunUp','PageUp'); hold('bGunDown','PageDown');
     $('bWire').onclick = () => key('KeyW');
     $('bHud').onclick = () => key('KeyH');
+    $('bChar').onclick = () => loadCharacter();
     $('bMap').onclick = () => loadTestMap();
     $('bSusp').onclick = () => key('KeyJ');
     if ($('bFire')) $('bFire').onclick = () => fireAmmo();
@@ -1312,6 +1320,53 @@
     vehicleRoot.position.z += fwdSign * Math.cos(driveYaw) * driveSpeed * dt;
     vehicleRoot.position.x = Math.max(-22, Math.min(22, vehicleRoot.position.x));
     vehicleRoot.position.z = Math.max(-22, Math.min(22, vehicleRoot.position.z));
+  }
+
+  const _charRay = new THREE.Raycaster();
+  const _charDown = new THREE.Vector3(0, -1, 0);
+  const _charOrigin = new THREE.Vector3();
+
+  function characterGround(x, z) {
+    if (!terrainMap) return 0;
+    _charOrigin.set(x, 80, z);
+    _charRay.set(_charOrigin, _charDown);
+    const hit = _charRay.intersectObject(terrainMap, true)[0];
+    return hit ? hit.point.y : 0;
+  }
+
+  async function loadCharacter() {
+    if (charLoading) return;
+    if (charRoot) { setCharMode(!charMode); return; }
+    charLoading = true;
+    try {
+      const text = await (await fetch('../characters/human_standard/model.obj', { cache: 'no-store' })).text();
+      const g = new THREE.OBJLoader().parse(text);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x7f9270, roughness: .85, metalness: 0 });
+      g.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = true; } });
+      const box = new THREE.Box3().setFromObject(g);
+      charFootOffset = -box.min.y;
+      g.name = 'human_standard';
+      scene.add(g);
+      charRoot = g;
+      setCharMode(true);
+      report('CHAR OK human_standard');
+    } catch (e) {
+      console.warn('character', e);
+      report('CHAR FAIL ' + e.message);
+    } finally { charLoading = false; }
+  }
+
+  function setCharMode(on) {
+    charMode = !!on;
+    if (charRoot) charRoot.visible = charMode;
+    if (vehicleRoot) vehicleRoot.visible = !charMode;
+    if (charMode && charRoot) {
+      charYaw = 0; charSpeed = 0; yawCam = 0; pitchCam = .35;
+      charRoot.position.set(0, characterGround(0, 0) + charFootOffset, 0);
+      charRoot.rotation.y = charYaw;
+    }
+    const b = $('bChar'); if (b) b.textContent = charMode ? '回坦克' : '人物';
+    updateHud(true);
   }
 
   /** 驾驶镜广角后处理：全屏渲染 + 桶形畸变/暗角/轻微色散，不做 letterbox。 */
@@ -1457,15 +1512,34 @@
         'YXZ'
       );
     }
-    // 相机：默认跟随车体；C 切到原点自由视角
-    const cy = t90Mode ? 1.2 : 1.1;
-    if (followCam) camTarget.set(vehicleRoot.position.x, vehicleRoot.position.y + cy, vehicleRoot.position.z);
-    else camTarget.set(0, cy, 0);
-    const cp = Math.cos(pitchCam), sp = Math.sin(pitchCam);
-    camera.position.set(camTarget.x + Math.sin(yawCam) * cp * dist,
-      camTarget.y + 1.1 + sp * dist * .65, camTarget.z + Math.cos(yawCam) * cp * dist);
-    camera.lookAt(camTarget);
-    if (viewMode > 0 && viewRoots[viewMode - 1] && viewLocal[viewMode - 1]) {
+    if (charMode && charRoot) {
+      const fwd = ((keys.ArrowUp || keys.KeyW) ? 1 : 0) - ((keys.ArrowDown || keys.KeyS) ? 1 : 0);
+      const turn = ((keys.ArrowLeft || keys.KeyA) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD) ? 1 : 0);
+      charYaw -= turn * dt * 2.2;
+      charSpeed += (fwd * 4.2 - charSpeed) * Math.min(1, dt * 8);
+      if (Math.abs(charSpeed) < .01) charSpeed = 0;
+      charRoot.position.x += Math.sin(charYaw) * charSpeed * dt;
+      charRoot.position.z += Math.cos(charYaw) * charSpeed * dt;
+      charRoot.position.x = Math.max(-248, Math.min(248, charRoot.position.x));
+      charRoot.position.z = Math.max(-248, Math.min(248, charRoot.position.z));
+      charRoot.position.y = characterGround(charRoot.position.x, charRoot.position.z) + charFootOffset;
+      charRoot.rotation.y = charYaw;
+      camTarget.set(charRoot.position.x, charRoot.position.y + 1.05, charRoot.position.z);
+      const cp = Math.cos(pitchCam), sp = Math.sin(pitchCam);
+      camera.position.set(camTarget.x - Math.sin(yawCam) * cp * dist,
+        camTarget.y + 0.9 + sp * dist * .65, camTarget.z - Math.cos(yawCam) * cp * dist);
+      camera.lookAt(camTarget);
+    } else {
+      // 相机：默认跟随车体；C 切到原点自由视角
+      const cy = t90Mode ? 1.2 : 1.1;
+      if (followCam) camTarget.set(vehicleRoot.position.x, vehicleRoot.position.y + cy, vehicleRoot.position.z);
+      else camTarget.set(0, cy, 0);
+      const cp = Math.cos(pitchCam), sp = Math.sin(pitchCam);
+      camera.position.set(camTarget.x + Math.sin(yawCam) * cp * dist,
+        camTarget.y + 1.1 + sp * dist * .65, camTarget.z + Math.cos(yawCam) * cp * dist);
+      camera.lookAt(camTarget);
+    }
+    if (!charMode && viewMode > 0 && viewRoots[viewMode - 1] && viewLocal[viewMode - 1]) {
       const anchor = viewAnchors[viewMode - 1];
       const root = viewRoots[viewMode - 1];
       camera.position.copy(viewLocal[viewMode - 1]);
