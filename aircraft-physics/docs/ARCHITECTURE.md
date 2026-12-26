@@ -219,7 +219,7 @@ coft.flight.core (零 coft 依赖)
 - unit 是飞机物理的唯一写者；渲染/测试只读快照。
 - 快照至少提供：NED 位置、四元数、速度、角速度、空速/迎角、发动机/作动器状态。
 - 初版适配器已落地：`AircraftPhysicsUnit extends PhysicsUnit`（name=`aircraft`，budget=1ms，`step(tick)` 每 tick 推进 `AircraftSimulation` 一次）。
-- Hub 命令号追加在 `coft.loop.Command` 末尾：`AIRCRAFT_THROTTLE=9`、`AIRCRAFT_PITCH=10`、`AIRCRAFT_ROLL=11`、`AIRCRAFT_YAW=12`、`AIRCRAFT_RESET=13`；`a` 为飞机编号，油门/三轴命令 `b` 分别钳到 `[0,1]`/`[-1,1]`（NaN 视为 0）。`accept(Command)` 只消费匹配编号的飞机命令并返回 true。
+- Hub 命令号追加在 `coft.loop.Command` 末尾：`AIRCRAFT_THROTTLE=9`、`AIRCRAFT_PITCH=10`、`AIRCRAFT_ROLL=11`、`AIRCRAFT_YAW=12`、`AIRCRAFT_RESET=13`；`a` 为飞机编号且必须严格等于该 unit 的整数编号（非整数/NaN 不接收），油门/三轴命令 `b` 分别钳到 `[0,1]`/`[-1,1]`（NaN 视为 0）。`accept(Command)` 只消费匹配编号的飞机命令并返回 true。
 - 快照用可复用的 `AircraftSnapshot`：NED 位置/速度、四元数、机体角速度、空速、迎角/侧滑角、最后锁存命令、控制面偏角及 Hub/仿真 tick；由 `copySnapshot(out)` 一次填满，热路径不分配对象。
 - 适配器本身不读 UI/网络/时钟；`PhysicsWorker` 的命令消费分发和 `Snapshot` 发布槽位仍需接入（当前 Hub 的 `Snapshot` 仍只有车辆字段）。
 

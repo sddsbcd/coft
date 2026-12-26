@@ -82,7 +82,9 @@ public final class AircraftPhysicsUnit extends PhysicsUnit {
         if (c == null) {
             throw new IllegalArgumentException("command 不能为 null");
         }
-        if ((int) c.a != aircraftIndex) {
+        // 必须严格相等：0.9f 这类非整数编号不能截断成 0 后被误接收。
+        // 浮点编号也必须能表示成精确整数，避免大编号精度丢失后误匹配。
+        if (c.a != aircraftIndex) {
             return false;
         }
         switch (c.kind) {
