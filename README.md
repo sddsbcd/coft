@@ -39,7 +39,7 @@ sh tools/run_tests.sh
 bash tools/run_debug_server.sh <载具包目录> [地图包目录]
 ```
 
-- 飞机物理目前尚未接入 Hub，以 `aircraft-physics/` 内的库/测试形式存在；架构与已完成项见 `aircraft-physics/docs/ARCHITECTURE.md`。
+- 飞机物理 P0 已以独立子项目 `aircraft-physics/` 落地（含 `AircraftPhysicsUnit`、aircraft-only `AircraftPhysicsWorker` 与 `AircraftSnapshotSlot`），但尚未接进根 Hub：根 `PhysicsWorker`/`Snapshot` 仍只服务车辆，混合世界接线留到后续单独设计。架构与验收状态见 `aircraft-physics/docs/ARCHITECTURE.md`。
 
 ## 外部资产与许可
 

@@ -26,7 +26,7 @@ import java.util.Objects;
  */
 public final class AircraftPhysicsUnit extends PhysicsUnit {
     public static final String UNIT_NAME = "aircraft";
-    /** 1ms：P0 C172 实测约 0.16ms mean，留出手机宿主抖动余量。 */
+    /** 1ms：P0 42-cell 包实测约 0.16ms mean，留出手机宿主抖动余量。 */
     public static final long BUDGET_NS = 1_000_000L;
 
     private final int aircraftIndex;
