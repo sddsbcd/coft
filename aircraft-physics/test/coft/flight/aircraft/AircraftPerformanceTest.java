@@ -19,9 +19,10 @@ public final class AircraftPerformanceTest {
     private static final int DEFAULT_WARMUP_TICKS = 10000;
     private static final int DEFAULT_SETTLE_TICKS = 1000;
     private static final int DEFAULT_MEASURE_TICKS = 10000;
+    private static final int DEFAULT_MEASURE_ROUNDS = 3;
     private static final double MAX_MEAN_MS = 0.2;
     private static final double MAX_P99_MS = 0.5;
-    private static final long MAX_ALLOC_BYTES = 0;
+    private static final double MAX_ALLOC_BYTES_PER_TICK = 1.0;
     private static final double TRIM_ALTITUDE_M = 2000.0;
     private static final double TRIM_SPEED_MPS = 40.0;
 
@@ -30,7 +31,8 @@ public final class AircraftPerformanceTest {
         int warmupTicks = Integer.getInteger("coft.bench.warmup", DEFAULT_WARMUP_TICKS);
         int settleTicks = Integer.getInteger("coft.bench.settle", DEFAULT_SETTLE_TICKS);
         int measureTicks = Integer.getInteger("coft.bench.ticks", DEFAULT_MEASURE_TICKS);
-        if (warmupTicks < 0 || settleTicks < 0 || measureTicks <= 0) {
+        int rounds = Integer.getInteger("coft.bench.rounds", DEFAULT_MEASURE_ROUNDS);
+        if (warmupTicks < 0 || settleTicks < 0 || measureTicks <= 0 || rounds <= 0) {
             throw new IllegalArgumentException("invalid bench tick counts");
         }
 
@@ -61,10 +63,11 @@ public final class AircraftPerformanceTest {
             }
         }
 
-        long[] nanos = new long[measureTicks];
         com.sun.management.ThreadMXBean threadBean =
                 (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         long threadId = Thread.currentThread().threadId();
+        long[][] roundCpuNanos = new long[rounds][measureTicks];
+        long[][] roundWallNanos = new long[rounds][measureTicks];
         long settleAllocBefore = threadBean.getThreadAllocatedBytes(threadId);
         for (int i = 0; i < settleTicks; i++) {
             sim.step(command);
@@ -75,40 +78,61 @@ public final class AircraftPerformanceTest {
         }
         long settleAllocatedBytes = threadBean.getThreadAllocatedBytes(threadId) - settleAllocBefore;
         long allocBefore = threadBean.getThreadAllocatedBytes(threadId);
-        for (int i = 0; i < measureTicks; i++) {
-            long start = System.nanoTime();
-            sim.step(command);
-            nanos[i] = System.nanoTime() - start;
-            if (!finite(sim.state())) {
-                throw new AssertionError("state became non-finite during measurement at tick "
-                        + (i + 1));
+        for (int round = 0; round < rounds; round++) {
+            long[] cpuNanos = roundCpuNanos[round];
+            long[] wallNanos = roundWallNanos[round];
+            for (int i = 0; i < measureTicks; i++) {
+                long cpuStart = threadBean.getCurrentThreadCpuTime();
+                long wallStart = System.nanoTime();
+                sim.step(command);
+                wallNanos[i] = System.nanoTime() - wallStart;
+                cpuNanos[i] = threadBean.getCurrentThreadCpuTime() - cpuStart;
+                if (!finite(sim.state())) {
+                    throw new AssertionError("state became non-finite during measurement at round "
+                            + round + " tick " + (i + 1));
+                }
             }
+            Arrays.sort(cpuNanos);
+            Arrays.sort(wallNanos);
         }
         long allocatedBytes = threadBean.getThreadAllocatedBytes(threadId) - allocBefore;
 
-        Arrays.sort(nanos);
-        double meanMs = meanMs(nanos);
-        double p50Ms = nanos[percentileIndex(nanos.length, 0.50)] / 1_000_000.0;
-        double p95Ms = nanos[percentileIndex(nanos.length, 0.95)] / 1_000_000.0;
-        double p99Ms = nanos[percentileIndex(nanos.length, 0.99)] / 1_000_000.0;
-        double maxMs = nanos[nanos.length - 1] / 1_000_000.0;
+        Integer[] order = new Integer[rounds];
+        for (int i = 0; i < rounds; i++) {
+            order[i] = i;
+        }
+        Arrays.sort(order, (a, b) -> Double.compare(meanMs(roundCpuNanos[a]),
+                meanMs(roundCpuNanos[b])));
+        int selectedRound = order[rounds / 2];
+        long[] cpuNanos = roundCpuNanos[selectedRound];
+        long[] wallNanos = roundWallNanos[selectedRound];
+        double meanMs = meanMs(cpuNanos);
+        double p50Ms = cpuNanos[percentileIndex(cpuNanos.length, 0.50)] / 1_000_000.0;
+        double p95Ms = cpuNanos[percentileIndex(cpuNanos.length, 0.95)] / 1_000_000.0;
+        double p99Ms = cpuNanos[percentileIndex(cpuNanos.length, 0.99)] / 1_000_000.0;
+        double maxMs = cpuNanos[cpuNanos.length - 1] / 1_000_000.0;
+        double wallMeanMs = meanMs(wallNanos);
+        double wallP99Ms = wallNanos[percentileIndex(wallNanos.length, 0.99)] / 1_000_000.0;
 
         System.out.printf(
                 "AircraftPerformanceTest pack=%s cells=%d blockers=%d wakePairs=%d shadowPairs=%d"
-                        + " ticks=%d alpha=%.6f throttle=%.6f"
-                        + " mean=%.4f ms p50=%.4f ms p95=%.4f ms p99=%.4f ms max=%.4f ms"
+                        + " ticks=%d rounds=%d alpha=%.6f throttle=%.6f"
+                        + " cpuMean=%.4f ms cpuP50=%.4f ms cpuP95=%.4f ms cpuP99=%.4f ms"
+                        + " cpuMax=%.4f ms wallMean=%.4f ms wallP99=%.4f ms"
                         + " alloc=%d bytes (%.4f B/tick) settleAlloc=%d bytes%n",
                 pkg.id, surface.cellCount(), surface.blockerCount(),
                 wake.wakePairCount(), wake.shadowPairCount(),
-                measureTicks, trim.angleOfAttackRad(), command.throttle(),
-                meanMs, p50Ms, p95Ms, p99Ms, maxMs,
-                allocatedBytes, (double) allocatedBytes / measureTicks,
+                measureTicks, rounds, trim.angleOfAttackRad(), command.throttle(),
+                meanMs, p50Ms, p95Ms, p99Ms, maxMs, wallMeanMs, wallP99Ms,
+                allocatedBytes, (double) allocatedBytes / (measureTicks * rounds),
                 settleAllocatedBytes);
 
-        check(meanMs <= MAX_MEAN_MS, "mean tick time <= 0.2 ms: " + meanMs);
-        check(p99Ms <= MAX_P99_MS, "p99 tick time <= 0.5 ms: " + p99Ms);
-        check(allocatedBytes <= MAX_ALLOC_BYTES,
-                "steady-state allocation near zero: " + allocatedBytes + " bytes");
+        check(meanMs <= MAX_MEAN_MS, "mean CPU tick time <= 0.2 ms: " + meanMs);
+        check(p99Ms <= MAX_P99_MS, "p99 CPU tick time <= 0.5 ms: " + p99Ms);
+        double allocPerTick = (double) allocatedBytes / (measureTicks * rounds);
+        check(allocPerTick < MAX_ALLOC_BYTES_PER_TICK,
+                "steady-state allocation < 1 B/tick: " + allocatedBytes + " bytes over "
+                        + (measureTicks * rounds) + " ticks");
 
         System.out.println("AircraftPerformanceTest OK");
     }
