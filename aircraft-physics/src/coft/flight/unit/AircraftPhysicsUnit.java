@@ -59,6 +59,11 @@ public final class AircraftPhysicsUnit extends PhysicsUnit {
         return simulation;
     }
 
+    /** 当前内容包的控制面数量，供快照槽预分配。 */
+    public int controlSurfaceCount() {
+        return simulation.controlSurfaceCount();
+    }
+
     /** 当前锁存的 PilotCommand；本对象只在物理写者线程读取。 */
     public PilotCommand command() {
         return command;

@@ -13,6 +13,8 @@ for extra in \
     "$COFT_HOME/src/coft/config/Json.java" \
     "$COFT_HOME/src/coft/content/Manifest.java" \
     "$COFT_HOME/src/coft/loop/Command.java" \
+    "$COFT_HOME/src/coft/loop/CommandRing.java" \
+    "$COFT_HOME/src/coft/loop/Hub.java" \
     "$COFT_HOME/src/coft/loop/PhysicsUnit.java"; do
     if [ -f "$extra" ]; then
         printf '%s\n' "$extra" >> "$SOURCES"
@@ -22,5 +24,5 @@ for extra in \
     fi
 done
 
-javac --release 21 -d "$OUT" @"$SOURCES"
+javac --release 21 -sourcepath "$COFT_HOME/src" -d "$OUT" @"$SOURCES"
 echo "build OK -> $OUT"

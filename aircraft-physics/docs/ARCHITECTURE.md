@@ -1,6 +1,6 @@
 # COFT 飞机物理架构（P0）
 
-状态：2026-12-26 实现中。cell/blocker 数据、大气、6DOF、RK4、气动表、基础气动 solver、简单推进、控制/作动器、配平、`SimpleWakeModel`/遮挡、`AircraftSimulation` 无渲染闭环与 checkpoint、正式 C172 内容包和性能基准已完成；下一步 Hub 接线与 P1 项。主体方向按 person 的“载具自定义包 + 方格纸切表面/前格影响后格/厚块挡风”。
+状态：2026-12-26 实现中。cell/blocker 数据、大气、6DOF、RK4、气动表、基础气动 solver、简单推进、控制/作动器、配平、`SimpleWakeModel`/遮挡、`AircraftSimulation` 无渲染闭环与 checkpoint、正式 C172 内容包、性能基准及 aircraft-only 的 `AircraftPhysicsWorker`/`AircraftSnapshotSlot` 已完成；下一步补 worker/槽测试并做 P0 收口，混合世界与 P1 项留后。主体方向按 person 的“载具自定义包 + 方格纸切表面/前格影响后格/厚块挡风”。
 
 ## 目标
 
@@ -35,7 +35,7 @@ aircraft-physics/
     gear/                       起落架接口（P2 实现）
     aircraft/                   Spec/State/6DOF/Dynamics/Trim/Checkpoint
     io/                         aircraft 包与 aero_surface/气动表装载（P0 直接读目录）
-    unit/                       AircraftSnapshot、AircraftPhysicsUnit（P0 适配器初版）
+    unit/                       AircraftSnapshot、AircraftPhysicsUnit、AircraftPhysicsWorker、AircraftSnapshotSlot
   test/coft/flight/             纯 Java headless 自检入口
   tools/build.sh                编译 core/test
   tools/run_tests.sh            运行 headless 自检
@@ -116,7 +116,7 @@ P0 建议规模：**64–128 个气动 cell、≤16 个 blocker 盒**（C172 先
 ```text
 coft.flight.core (零 coft 依赖)
   ← coft.flight.io / content（可依赖 coft.config.Json、coft.content.Manifest）
-  ← coft.flight.unit（依赖 coft.loop.PhysicsUnit / Hub）
+  ← coft.flight.unit（依赖 coft.loop.PhysicsUnit / Hub / CommandRing）
 ```
 
 - `core` 不 import `coft.*` 任何类（除自身 `coft.flight.*`）；可独立编译和 headless 测试。
@@ -221,11 +221,14 @@ coft.flight.core (零 coft 依赖)
 - 初版适配器已落地：`AircraftPhysicsUnit extends PhysicsUnit`（name=`aircraft`，budget=1ms，`step(tick)` 每 tick 推进 `AircraftSimulation` 一次）。
 - Hub 命令号追加在 `coft.loop.Command` 末尾：`AIRCRAFT_THROTTLE=9`、`AIRCRAFT_PITCH=10`、`AIRCRAFT_ROLL=11`、`AIRCRAFT_YAW=12`、`AIRCRAFT_RESET=13`；`a` 为飞机编号且必须严格等于该 unit 的整数编号（非整数/NaN 不接收），油门/三轴命令 `b` 分别钳到 `[0,1]`/`[-1,1]`（NaN 视为 0）。`accept(Command)` 只消费匹配编号的飞机命令并返回 true。
 - 快照用可复用的 `AircraftSnapshot`：NED 位置/速度、四元数、机体角速度、空速、迎角/侧滑角、最后锁存命令、控制面偏角及 Hub/仿真 tick；由 `copySnapshot(out)` 一次填满，热路径不分配对象。
-- 适配器本身不读 UI/网络/时钟；`PhysicsWorker` 的命令消费分发和 `Snapshot` 发布槽位仍需接入（当前 Hub 的 `Snapshot` 仍只有车辆字段）。
+- 适配器本身不读 UI/网络/时钟。按紫晶选定的 A 方案，模块内提供 aircraft-only 的 `AircraftPhysicsWorker`（跟 `Hub.step()` 追步、消费 `Hub.commands()`、发布飞机快照）和 seqlock 双缓冲槽 `AircraftSnapshotSlot`（`publish(src)` / `readInto(dst)`，读撕裂返回 false，写侧只有一个）。它们的 headless 入口是 `pumpTo(target)` 与 `drainCommands()`；线程循环只是 `pumpTo` 的轮询外壳。
+- 当前 worker 是命令环的唯一消费者，只能用于 aircraft-only 世界；它不修改也不依赖根项目 `PhysicsWorker`/`Snapshot`。混合世界（B 方案）要等 P0 之后单独改根构建与 `PhysicsWorker`。
+- worker 每个 tick 先排空命令再 `unit.step(tick)`；`pumpTo` 最多追 `Hub.MAX_CATCHUP` 步，追不上记入 `lagSteps`，不会灌大物理步；每个非空 pump 结束后复制并发布一次快照。`AIRCRAFT_RESET` 在 tick 开始时生效，随后同一 tick 仍推进一次（复位后直接观察会得到 `simulationTick=1` 和约 1/60s 的重力落速）。
+- 测试接口约定：`AircraftSnapshotSlot(int controlSurfaceCount)`；`long publish(AircraftSnapshot src)`（长度不符抛 `IllegalArgumentException`，成功返回偶数 seq）；`boolean readInto(AircraftSnapshot dst)`（首次发布前/发布中返回 false，成功返回 true；dst 长度不符抛异常）；`AircraftSnapshot newSnapshot()`；`boolean hasValue()`；`long seq()/publishes()/okReads()/staleReads()`；`String report()`。`AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit)`；`long pumpTo(long target)`；`int drainCommands()`；`AircraftSnapshotSlot snapshotSlot()`；`AircraftPhysicsUnit unit()`；`long step()/executedSteps()/lagSteps()/pumpRounds()/commandsAccepted()/commandsIgnored()`；`void start()/start(String)/stop()`；`boolean awaitStop(long ms)/isRunning()`；`Throwable crash()`。
 
 ## 构建与测试
 
-- `aircraft-physics/tools/build.sh`：编译 `src` 和 `test`，输出到模块内 `out/` 或临时目录。
+- `aircraft-physics/tools/build.sh`：编译 `src` 和 `test`，输出到模块内 `out/` 或临时目录；额外显式带入 `coft.config.Json`、`coft.content.Manifest`、`coft.loop.Command`/`CommandRing`/`Hub`/`PhysicsUnit`，并用 `-sourcepath /home/coft/src` 解析 Hub 的只读传递依赖（不写根项目）。
 - `aircraft-physics/tools/run_tests.sh`：运行纯 Java headless 测试。
 - 测试分层：
   - core 测试：不依赖 coft 主工程；
@@ -248,4 +251,4 @@ coft.flight.core (零 coft 依赖)
 - 无起落架/地面接触、无损伤/武器联动、无失速表（P1）。
 - P0 的简单推力表不等同于真实活塞/喷气发动机；C172 数据到位后再标定。
 - 跨设备/跨 JDK 的逐位一致性不在 P0 范围内；如需要，后续再选 StrictMath 或定点。
-- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、`AircraftPhysicsUnit`/`AircraftSnapshot` 初版适配器、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py` 与 `AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准；当前全套 headless 测试 26 项通过（含 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0），C172 性能实测约 0.16 ms mean、0.17 ms p99、热路径 0 分配（10000 ticks）。剩 PhysicsWorker/Hub 路由与快照槽位接线、unit 接口测试及 P1 项。
+- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、`AircraftPhysicsUnit`/`AircraftSnapshot`、aircraft-only `AircraftPhysicsWorker`/`AircraftSnapshotSlot`、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py` 与 `AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准；当前全套 headless 测试 27 项通过（含 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0），C172 性能实测约 0.16 ms mean、0.17 ms p99、热路径 0 分配（10000 ticks）。剩 worker/槽/命令消费/快照发布的测试（紫晶补）与 P1 项；混合世界接线明确推到 P0 后。
