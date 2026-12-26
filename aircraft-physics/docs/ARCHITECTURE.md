@@ -1,6 +1,6 @@
 # COFT 飞机物理架构（P0）
 
-状态：2026-12-26 实现中。cell/blocker 数据、大气、6DOF、RK4、气动表、基础气动 solver、简单推进、控制/作动器、配平、`SimpleWakeModel`/遮挡、`AircraftSimulation` 无渲染闭环与 checkpoint、正式 C172 内容包、性能基准及 aircraft-only 的 `AircraftPhysicsWorker`/`AircraftSnapshotSlot` 已完成；下一步补 worker/槽测试并做 P0 收口，混合世界与 P1 项留后。主体方向按 person 的“载具自定义包 + 方格纸切表面/前格影响后格/厚块挡风”。
+状态：2026-12-26 P0 收口。cell/blocker 数据、大气、6DOF、RK4、气动表、基础气动 solver、简单推进、控制/作动器、配平、`SimpleWakeModel`/遮挡、`AircraftSimulation` 无渲染闭环与 checkpoint、正式 C172 内容包、性能基准、aircraft-only 的 `AircraftPhysicsWorker`/`AircraftSnapshotSlot`、worker/槽测试及 C172 60s（3600 tick）双跑确定性测试均已完成，全套 30 项测试通过，P0 验收测试门已全部覆盖；混合世界与 P1 项留后。主体方向按 person 的“载具自定义包 + 方格纸切表面/前格影响后格/厚块挡风”。
 
 ## 目标
 
@@ -251,4 +251,4 @@ coft.flight.core (零 coft 依赖)
 - 无起落架/地面接触、无损伤/武器联动、无失速表（P1）。
 - P0 的简单推力表不等同于真实活塞/喷气发动机；C172 数据到位后再标定。
 - 跨设备/跨 JDK 的逐位一致性不在 P0 范围内；如需要，后续再选 StrictMath 或定点。
-- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、`AircraftPhysicsUnit`/`AircraftSnapshot`、aircraft-only `AircraftPhysicsWorker`/`AircraftSnapshotSlot`、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py` 与 `AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准；当前全套 headless 测试 27 项通过（含 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0），C172 性能实测约 0.16 ms mean、0.17 ms p99、热路径 0 分配（10000 ticks）。剩 worker/槽/命令消费/快照发布的测试（紫晶补）与 P1 项；混合世界接线明确推到 P0 后。
+- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、`AircraftPhysicsUnit`/`AircraftSnapshot`、aircraft-only `AircraftPhysicsWorker`/`AircraftSnapshotSlot`、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py`、`AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准，以及 worker/槽/命令消费/快照发布测试；当前全套 headless 测试 30 项通过（含 `C172DeterminismTest` 同初始状态 + 同 60Hz 命令序列跑满 60s/3600 tick 的双跑逐 tick 摘要/终点逐位一致，以及 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0），C172 性能实测约 0.16 ms mean、0.17 ms p99、热路径 0 分配（10000 ticks）。P0 验收测试门已全部覆盖；混合世界接线明确推到 P0 后，P1 项另行排期。
