@@ -34,7 +34,10 @@ public final class DebugServer {
     private DebugServer() {}
 
     public static void main(String[] args) throws Exception {
-        Path pack = Path.of(args.length > 0 ? args[0] : "/home/coft/vehicles/_external/t34_85");
+        if (args.length < 1) {
+            throw new IllegalArgumentException("用法: DebugServer <载具包目录> [地图包目录]");
+        }
+        Path pack = Path.of(args[0]).toAbsolutePath().normalize();
         GroundHeight ground = Ground.source();
         String mapArg = System.getProperty("coft.map", args.length > 1 ? args[1] : "");
         if (!mapArg.isEmpty()) {

@@ -1,10 +1,9 @@
-/* COFT temporary debug view: T-34 mesh + armor plates + parts + FPS/stats. */
+/* COFT temporary debug view: T-90SM glTF + armor/parts overlays + FPS/stats. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const HUD = $('hud'), MSG = $('msg');
-  const P = '../vehicles/_external/t34_85/';
-  const BUILD = 'v17-gun';
+  const BUILD = 'v18-t90';
   let renderer, scene, camera, vehicleRoot, car, turretPivot, bodyMesh, turretMesh;
   let t90 = null, t90Turret = null, t90Mode = false, t90Tris = 0, t90Meshes = 0, t90Scan = false, t90Loading = false;
   let t90GunPivot = null, t90GunBaseZ = 0, gunRecoil = 0, physicsElev = 0, elevCommand = 0;
@@ -110,31 +109,7 @@
   }
 
   async function load() {
-    try {
-      rigText = await (await fetch(P + 'vehicle.rig')).text();
-      rig = parseRig(rigText);
-      const loader = new THREE.OBJLoader();
-      const body = await new Promise((res, rej) => loader.load(P + 'body.obj', res, undefined, rej));
-      body.traverse(o => {
-        if (o.isMesh) {
-          o.material = new THREE.MeshStandardMaterial({ color: 0x6f7f72, roughness: .72, metalness: .25 });
-          o.geometry.computeVertexNormals();
-        }
-      });
-      const split = splitBody(body);
-      buildArmorSurface(split.hullPos, split.turPos);
-      bodyMesh = split.hull; car.add(bodyMesh);
-      hullTris = split.hullTris; turretTris = split.turretTris;
-      turretPivot.position.set(0, 0, -0.5);
-      if (split.turret) { split.turret.position.set(0, 0, 0.5); turretPivot.add(split.turret); }
-      buildOverlays();
-      MSG.style.display = 'none';
-      updateHud(true);
-      if (!/[?&]t34(?:&|=|$)/.test(location.search)) loadT90();
-    } catch (e) {
-      MSG.textContent = '加载失败: ' + e.message;
-      console.error(e);
-    }
+    await loadT90();
   }
 
   /** 在履带材质上叠一层随行驶距离移动的程序化花纹；不依赖贴图 UV。 */
@@ -872,9 +847,7 @@
     if (suspGroup) suspGroup.visible = on && showSusp;
     car.visible = !on;
     if (MSG && on) MSG.style.display = 'none';
-    const b = $('bModel');
-    if (b) b.textContent = on ? 'T-90SM' : 'T-34-85';
-    document.title = on ? 'COFT · T-90SM Debug View' : 'COFT · T-34 Debug View';
+    document.title = 'COFT · T-90SM Debug View';
     updateHud(true);
   }
 
@@ -1186,7 +1159,6 @@
     $('bResetTop').onclick = () => resetDrive();
     $('bFollow').onclick = () => toggleFollow();
     $('bPhys').onclick = () => { if (physicsMode) setPhysics(false); else probePhysics(); };
-    $('bModel').onclick = () => { if (t90Mode) setT90Mode(false); else loadT90(); };
     $('bArmor').onclick = () => key('KeyA');
     $('bParts').onclick = () => key('KeyP');
     $('bSpin').onclick = () => key('KeyT');
@@ -1592,37 +1564,33 @@
   }
 
   function updateHud(force) {
-    if (!showHud || !rig) return;
+    if (!showHud) return;
     const info = renderer.info.render;
     const tris = info.triangles || 0;
     const calls = info.calls || 0;
-    const modelLine = t90Mode
-      ? `Model      T-90SM glTF   ${fmt(t90Tris)} tri / ${t90Meshes} meshes
-`
-      : `Model      hull ${fmt(hullTris)} tri   turret ${fmt(turretTris)} tri
-`;
+    const rigLine = rig
+      ? `Mass       ${fmt(rig.mass)} kg\n` +
+        `Power      ${fmt(rig.power)} kW\n` +
+        `Hull       ${rig.hullL.toFixed(2)} × ${rig.hullW.toFixed(2)} × ${rig.hullH.toFixed(2)} m\n` +
+        `TrackForce ${fmt(rig.trackForce)} N\n` +
+        `Armor      ${rig.armor.length} plates   Parts ${rig.parts.length}\n`
+      : `Rig        未加载（仅显示 T-90SM 模型）\n`;
     HUD.innerHTML =
-      `<b>COFT · ${t90Mode ? 'T-90SM' : 'T-34-85'} DEBUG</b>  <span class="warn">${BUILD}</span>\n` +
+      `<b>COFT · T-90SM DEBUG</b>  <span class="warn">${BUILD}</span>\n` +
       `FPS        <span class="ok">${fps.toFixed(1)}</span>   frame ${frameMs.toFixed(2)} ms\n` +
       `Render     ${innerWidth}×${innerHeight} @${renderer.getPixelRatio().toFixed(1)}x\n` +
       `Triangles  ${fmt(tris)}   draw calls ${calls}\n` +
       `Frames     ${fmt(frames)}\n` +
-      modelLine +
-      `\n` +
-      (t90Mode ? `License    CC-BY-4.0 · Muhamad Mirza Arrafi\n` : '') +
-      `Mass       ${fmt(rig.mass)} kg\n` +
-      `Power      ${fmt(rig.power)} kW\n` +
-      `Hull       ${rig.hullL.toFixed(2)} × ${rig.hullW.toFixed(2)} × ${rig.hullH.toFixed(2)} m\n` +
-      `TrackForce ${fmt(rig.trackForce)} N\n` +
-      `Armor      ${rig.armor.length} plates   Parts ${rig.parts.length}\n` +
+      `Model      T-90SM glTF   ${fmt(t90Tris)} tri / ${t90Meshes} meshes\n` +
+      `License    CC-BY-4.0 · Muhamad Mirza Arrafi\n` +
+      rigLine +
       `TurretEq   armor ${turretArmor.children.length}   parts ${turretParts.children.length}\n` +
       `Gun        elev ${(physicsMode ? physicsElev : elevCommand).toFixed(1)}°   cmd ${elevCommand.toFixed(1)}°   recoil ${(gunRecoil * 1000).toFixed(0)} mm   pivot ${t90GunPivot ? 'yes' : 'no'}\n` +
-      `Turret     local ${turretYaw.toFixed(1)}°  world ${((driveYaw * 180 / Math.PI + turretYaw + 540) % 360).toFixed(1)}°  body ${(driveYaw * 180 / Math.PI).toFixed(1)}°  ${spin ? '<span class="ok">spinning</span>' : '<span class="warn">idle</span>'}  parent ${t90Mode ? (t90Turret && t90Turret.parent === vehicleRoot ? 'vehicleRoot' : '?') : (turretPivot && turretPivot.parent === car ? 'car' : '?')}\n` +
+      `Turret     local ${turretYaw.toFixed(1)}°  world ${((driveYaw * 180 / Math.PI + turretYaw + 540) % 360).toFixed(1)}°  body ${(driveYaw * 180 / Math.PI).toFixed(1)}°  ${spin ? '<span class="ok">spinning</span>' : '<span class="warn">idle</span>'}  parent ${t90Turret && t90Turret.parent === vehicleRoot ? 'vehicleRoot' : '?'}\n` +
       `Drive      ${Math.abs(driveSpeed * 3.6).toFixed(1)} km/h   heading ${(driveYaw * 180 / Math.PI).toFixed(1)}°   fwd ${fwdSign < 0 ? '-Z' : '+Z'}\n` +
       `Physics    ${physicsMode ? (physOk ? '<span class="ok">8092 live</span>' : '<span class="warn">8092 offline</span>') : '<span class="warn">kinematic</span>'}   turretCmd ${turretCommand.toFixed(1)}°\n` +
-      `Tracks     ${t90Mode ? (t90TrackMats.length ? 'UV+phase' : 'no track material') : 'merged mesh (static)'}   Susp ${suspGroup ? (showSusp ? 'on' : 'off') : '-'}   Map ${terrainMap ? (showMap ? 'test_range' : 'off') : '-'}\n` +
-      `View       ${viewMode ? (viewSpecs[viewMode-1] ? viewSpecs[viewMode-1].name + ' [' + viewMount(viewSpecs[viewMode-1]) + '→' + (viewRoots[viewMode-1] ? viewRoots[viewMode-1].name : '?') + ']' : viewMode) : 'free'}   edit ${viewSpecs[editView-1] ? viewSpecs[editView-1].name : editView}   dots ${showViewDots ? 'on' : 'off'}   (1-6 / 下拉)
-` +
+      `Tracks     ${t90TrackMats.length ? 'UV+phase' : 'no track material'}   Susp ${suspGroup ? (showSusp ? 'on' : 'off') : '-'}   Map ${terrainMap ? (showMap ? 'test_range' : 'off') : '-'}\n` +
+      `View       ${viewMode ? (viewSpecs[viewMode-1] ? viewSpecs[viewMode-1].name + ' [' + viewMount(viewSpecs[viewMode-1]) + '→' + (viewRoots[viewMode-1] ? viewRoots[viewMode-1].name : '?') + ']' : viewMode) : 'free'}   edit ${viewSpecs[editView-1] ? viewSpecs[editView-1].name : editView}   dots ${showViewDots ? 'on' : 'off'}   (1-6 / 下拉)\n` +
       `Camera     ${followCam ? 'follow' : 'free'}  yaw ${yawCam.toFixed(2)}  pitch ${pitchCam.toFixed(2)}  dist ${dist.toFixed(2)}\n` +
       `\n` +
       `A 装甲 ${showArmor ? 'on' : 'off'}   P 部件 ${showParts ? 'on' : 'off'}   W 线框 ${wire ? 'on' : 'off'}`;

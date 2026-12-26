@@ -5,7 +5,7 @@ No third-party deps. Keeps the visual mesh, builds a voxel-surface collision
 mesh per part, guesses hull/turret/gun by connected components, writes a pack.
 
 Usage:
-  python3 tools/import_vehicle.py /tmp/t34/out/T-34-85.obj --id t34_85 --mass 32000
+  python3 tools/import_vehicle.py /path/to/vehicle.obj --id sample_vehicle --mass 32000
 """
 import argparse, json, math, os, shutil, sys
 from collections import defaultdict
@@ -295,7 +295,7 @@ def main():
             f.write('v %.5f %.5f %.5f\n' % (x, y, z))
         for a, b, c in faces:
             f.write('f %d %d %d\n' % (a + 1, b + 1, c + 1))
-    mtl = os.path.join(src_dir, 'T-34-85.mtl')
+    mtl = os.path.splitext(os.path.abspath(args.obj))[0] + '.mtl'
     if os.path.exists(mtl):
         shutil.copy(mtl, os.path.join(pack, 'body.mtl'))
     # collision per part (face list by component membership)
@@ -314,9 +314,9 @@ def main():
     # rig
     hull_dims = [round((hb[3]-hb[0])*0.01,3), round((hb[5]-hb[2])*0.01,3), round(hull_h*0.01,3)]
     with open(os.path.join(pack, 'manifest.txt'), 'w', encoding='utf-8') as f:
-        f.write('kind = vehicle\nid = %s\nname = T-34-85 (external)\nrig = vehicle.rig\nbody = body.obj\n' % args.id)
+        f.write('kind = vehicle\nid = %s\nname = %s (external)\nrig = vehicle.rig\nbody = body.obj\n' % (args.id, args.id))
     with open(os.path.join(pack, 'vehicle.rig'), 'w', encoding='utf-8') as f:
-        f.write('# T-34-85 placeholder rig; tune mass/power, geometry from mesh\n')
+        f.write('# placeholder rig; tune mass/power/geometry from mesh\n')
         f.write('mass = %.0f\n' % args.mass)
         f.write('hullL = %.3f\nhullW = %.3f\nhullH = %.3f\n' % (hull_dims[0], hull_dims[1], hull_dims[2]))
         f.write('muzzleSpeed = 792\nshellMass = 9.2\ncaliber = 85\n')

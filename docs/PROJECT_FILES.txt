@@ -1,4 +1,5 @@
 [注意] 本索引生成于 2026-12-04 清理前；track.json/wheels.json、scan_track.py、scan_wheels.py、vehicles/_external/t90sm 已在提交后删除。
+[2026-12-26 更新] vehicles/_external/t34_85 已因授权不明删除，相关默认路径/网页引用同步清理，并新增 aircraft-physics 子项目；本文件仅作为历史只读审计保留，当前目录与模块状态以根 README、docs/MODULE_BOUNDARY_REVIEW.md 和 aircraft-physics/docs/ARCHITECTURE.md 为准。
 
 ================================================================================
 COFT 项目文件清单 / 只读审计

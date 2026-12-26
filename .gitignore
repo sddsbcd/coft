@@ -1,5 +1,6 @@
 # Build / generated
 /out/
+/aircraft-physics/out/
 **/*.class
 **/__pycache__/
 **/.coft-cache/

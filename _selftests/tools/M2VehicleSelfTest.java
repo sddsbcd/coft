@@ -98,14 +98,14 @@ public final class M2VehicleSelfTest {
         System.out.println("[2] 注释 / 空行 / 未知字段");
         String text = "# 顶注\n"
                 + "\n"
-                + "name = t34\n"
+                + "name = sample_vehicle\n"
                 + "hullL = 6.4   # 行尾注释\n"
                 + "armorFront = 120\n"
                 + "shellType = apcr\n";
         VehicleBuilder.Spec s = VehicleBodyParser.parse(text);
         check("行尾注释被切掉，hullL = 6.4", Math.abs(s.hullL - 6.4f) < 1e-4f, "实际 " + s.hullL);
         check("未知字段计数 = 2", s.unknownFields == 2, "实际 " + s.unknownFields);
-        check("未知字段不影响已识别字段", "t34".equals(s.name));
+        check("未知字段不影响已识别字段", "sample_vehicle".equals(s.name));
     }
 
     private static void testParseErrors() {

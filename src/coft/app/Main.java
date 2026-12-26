@@ -24,9 +24,10 @@ public final class Main {
     private Main() {}
 
     public static void main(String[] args) throws Exception {
-        Path root = Path.of(args.length > 0 ? args[0] : "/home/coft");
+        Path root = Path.of(args.length > 0 ? args[0] : System.getProperty("user.dir"))
+                .toAbsolutePath().normalize();
         String mapId = args.length > 1 ? args[1] : "test_range";
-        Path vehicleDir = Path.of(args.length > 2 ? args[2] : "/home/coft/vehicles/_external/t34_85");
+        Path vehicleDir = args.length > 2 ? Path.of(args[2]).toAbsolutePath().normalize() : null;
 
         ContentStore.Report report = ContentStore.load(root);
         report.print();
@@ -52,8 +53,11 @@ public final class Main {
                 break;
             }
         }
-        if (vehiclePkg == null && !java.nio.file.Files.isRegularFile(vehicleDir.resolve("vehicle.rig"))) {
-            throw new IllegalStateException("没有可用的载具包: " + vehicleDir);
+        if (vehiclePkg == null
+                && (vehicleDir == null
+                || !java.nio.file.Files.isRegularFile(vehicleDir.resolve("vehicle.rig")))) {
+            throw new IllegalStateException("没有可用的载具包: 请将载具包放到 "
+                    + root.resolve("vehicles") + " 或通过第 3 个参数指定目录");
         }
         Path pack = vehiclePkg != null ? vehiclePkg.root : vehicleDir;
 

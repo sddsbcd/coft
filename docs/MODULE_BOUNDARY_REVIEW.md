@@ -4,6 +4,7 @@
 基线：`9e63a32 fix: never skip physics units on scheduler stalls`
 范围：`Main` / `ContentStore` / `CharacterWorld` / `PhysicsWorker` / `Snapshot` / T-90 资产 / `M0Renderer`
 说明：本文只描述当前代码事实，不引用旧版 `ARCHITECTURE.md` 的架构叙述。
+更新：2026-12-26 起 T-34 外部资产已因授权不明删除，相关默认路径与 T-34 引用已清理；飞机物理见 `aircraft-physics/`，当前状态以根 README 为准。
 
 ## 当前正式链路
 
@@ -11,7 +12,7 @@
 Main
   → ContentStore.load(包根)
   → 找 map/test_range，加载 MapGround → Ground.set
-  → 找第一个带 vehicle.rig 的 VEHICLE 包，否则回退 t34_85 路径
+  → 找第一个带 vehicle.rig 的 VEHICLE 包，否则使用第 3 个参数指定的载具目录
   → PhysicsWorker.fromVehiclePack(Hub, 载具目录, Ground)
   → Hub.start + PhysicsWorker.start
 ```
@@ -51,7 +52,7 @@ Main
 
 - T-90SM 只在 `web-debug/models/T-90SM`：`scene.gltf/bin`、`scan.json`、`suspension.json`、`turret.json`、`views.json`、`LICENSE.md`。
 - 没有 `manifest.txt`/`coft.pkg`、`vehicle.rig`、碰撞 OBJ，不在 `vehicles/` 下。
-- 当前 DebugServer 加载的是 `vehicles/_external/t34_85`；T-90 是网页视觉模型，物理是 T-34 包。
+- 当前 DebugServer 需要显式传入载具包目录；T-90 是网页视觉模型，项目不再附带 T-34 物理包。
 - 因此 T-90 轮组/悬挂视觉没有正式数据源；此前用坐标猜轮组、射线拉履带都是错误方向，已清理。
 
 ### 6. 渲染
@@ -73,7 +74,7 @@ Main
 
 2. **T-90 正式载具包（P0/P1）**
    - 要么补齐 `vehicle.rig + suspension + collision + body` 并放进 `vehicles/`；
-   - 要么明确保持“T-34 物理 + T-90 视觉演示”，不再做伪轮组/伪履带。
+   - 要么保持 T-90 视觉演示，另配合法载具包，不再做伪轮组/伪履带。
 
 3. **按轮快照（P1）**
    - 如果要做真实轮组视觉，先在 `Snapshot` 定义定长每轮数据（compression/contact/wheelId），再让 `SuspensionVisual` 消费；不在 web viewer 里猜。
