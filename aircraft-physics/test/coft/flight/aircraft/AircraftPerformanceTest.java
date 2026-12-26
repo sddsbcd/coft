@@ -97,22 +97,24 @@ public final class AircraftPerformanceTest {
         }
         long allocatedBytes = threadBean.getThreadAllocatedBytes(threadId) - allocBefore;
 
-        Integer[] order = new Integer[rounds];
-        for (int i = 0; i < rounds; i++) {
-            order[i] = i;
+        int totalTicks = rounds * measureTicks;
+        long[] allCpuNanos = new long[totalTicks];
+        long[] allWallNanos = new long[totalTicks];
+        for (int round = 0; round < rounds; round++) {
+            System.arraycopy(roundCpuNanos[round], 0, allCpuNanos,
+                    round * measureTicks, measureTicks);
+            System.arraycopy(roundWallNanos[round], 0, allWallNanos,
+                    round * measureTicks, measureTicks);
         }
-        Arrays.sort(order, (a, b) -> Double.compare(meanMs(roundCpuNanos[a]),
-                meanMs(roundCpuNanos[b])));
-        int selectedRound = order[rounds / 2];
-        long[] cpuNanos = roundCpuNanos[selectedRound];
-        long[] wallNanos = roundWallNanos[selectedRound];
-        double meanMs = meanMs(cpuNanos);
-        double p50Ms = cpuNanos[percentileIndex(cpuNanos.length, 0.50)] / 1_000_000.0;
-        double p95Ms = cpuNanos[percentileIndex(cpuNanos.length, 0.95)] / 1_000_000.0;
-        double p99Ms = cpuNanos[percentileIndex(cpuNanos.length, 0.99)] / 1_000_000.0;
-        double maxMs = cpuNanos[cpuNanos.length - 1] / 1_000_000.0;
-        double wallMeanMs = meanMs(wallNanos);
-        double wallP99Ms = wallNanos[percentileIndex(wallNanos.length, 0.99)] / 1_000_000.0;
+        Arrays.sort(allCpuNanos);
+        Arrays.sort(allWallNanos);
+        double meanMs = meanMs(allCpuNanos);
+        double p50Ms = allCpuNanos[percentileIndex(allCpuNanos.length, 0.50)] / 1_000_000.0;
+        double p95Ms = allCpuNanos[percentileIndex(allCpuNanos.length, 0.95)] / 1_000_000.0;
+        double p99Ms = allCpuNanos[percentileIndex(allCpuNanos.length, 0.99)] / 1_000_000.0;
+        double maxMs = allCpuNanos[allCpuNanos.length - 1] / 1_000_000.0;
+        double wallMeanMs = meanMs(allWallNanos);
+        double wallP99Ms = allWallNanos[percentileIndex(allWallNanos.length, 0.99)] / 1_000_000.0;
 
         System.out.printf(
                 "AircraftPerformanceTest pack=%s cells=%d blockers=%d wakePairs=%d shadowPairs=%d"
@@ -122,9 +124,9 @@ public final class AircraftPerformanceTest {
                         + " alloc=%d bytes (%.4f B/tick) settleAlloc=%d bytes%n",
                 pkg.id, surface.cellCount(), surface.blockerCount(),
                 wake.wakePairCount(), wake.shadowPairCount(),
-                measureTicks, rounds, trim.angleOfAttackRad(), command.throttle(),
+                totalTicks, rounds, trim.angleOfAttackRad(), command.throttle(),
                 meanMs, p50Ms, p95Ms, p99Ms, maxMs, wallMeanMs, wallP99Ms,
-                allocatedBytes, (double) allocatedBytes / (measureTicks * rounds),
+                allocatedBytes, (double) allocatedBytes / totalTicks,
                 settleAllocatedBytes);
 
         check(meanMs <= MAX_MEAN_MS, "mean CPU tick time <= 0.2 ms: " + meanMs);

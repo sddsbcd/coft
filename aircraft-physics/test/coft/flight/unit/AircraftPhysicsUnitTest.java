@@ -76,6 +76,16 @@ public final class AircraftPhysicsUnitTest {
 
         check(!unit.accept(cmd.set(1, Command.AIRCRAFT_THROTTLE, 1, 0.5f, 0)), "wrong index rejected");
         check(!unit.accept(cmd.set(2, Command.AIRCRAFT_PITCH, -1, 0.5f, 0)), "negative index rejected");
+        check(!unit.accept(cmd.set(25, Command.AIRCRAFT_THROTTLE, 0.9f, 0.5f, 0)),
+                "fractional aircraft index 0.9 rejected");
+        check(!unit.accept(cmd.set(26, Command.AIRCRAFT_PITCH, 0.0001f, 0.5f, 0)),
+                "tiny fractional aircraft index rejected");
+        check(!unit.accept(cmd.set(27, Command.AIRCRAFT_ROLL, Float.NaN, 0.5f, 0)),
+                "NaN aircraft index rejected");
+        check(!unit.accept(cmd.set(28, Command.AIRCRAFT_YAW, Float.POSITIVE_INFINITY, 0.5f, 0)),
+                "infinite aircraft index rejected");
+        check(!unit.accept(cmd.set(29, Command.AIRCRAFT_RESET, 0.9f, 0.0f, 0.0f)),
+                "fractional reset aircraft index rejected");
         check(!unit.accept(cmd.set(3, Command.THROTTLE, 0, 0.5f, 0)), "vehicle throttle rejected");
         check(!unit.accept(cmd.set(4, Command.RESET, 0, 0.0f, 0)), "vehicle reset rejected");
         check(!unit.accept(cmd.set(5, Command.NONE, 0, 0.0f, 0)), "NONE rejected");
