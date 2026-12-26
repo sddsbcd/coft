@@ -9,7 +9,11 @@ mkdir -p "$OUT"
 SOURCES="$OUT/.sources.txt"
 find "$ROOT/src" "$ROOT/test" -type f -name '*.java' | sort > "$SOURCES"
 
-for extra in "$COFT_HOME/src/coft/config/Json.java" "$COFT_HOME/src/coft/content/Manifest.java"; do
+for extra in \
+    "$COFT_HOME/src/coft/config/Json.java" \
+    "$COFT_HOME/src/coft/content/Manifest.java" \
+    "$COFT_HOME/src/coft/loop/Command.java" \
+    "$COFT_HOME/src/coft/loop/PhysicsUnit.java"; do
     if [ -f "$extra" ]; then
         printf '%s\n' "$extra" >> "$SOURCES"
     else

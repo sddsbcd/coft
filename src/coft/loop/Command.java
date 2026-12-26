@@ -21,6 +21,11 @@ public final class Command {
     public static final int AIM = 7;
     public static final int RESET = 8;     // 调试：车辆回零复位        // a = 车号，b = 世界系方位(rad)，c = 俯仰(rad)
                                             // T6 起：只驱动伺服追踪瞄准线，不击发（FIRE 之前的"举枪"）
+    public static final int AIRCRAFT_THROTTLE = 9;   // a = 飞机号，b = 目标油门 [0,1]
+    public static final int AIRCRAFT_PITCH = 10;     // a = 飞机号，b = 俯仰命令 [-1,1]
+    public static final int AIRCRAFT_ROLL = 11;      // a = 飞机号，b = 滚转命令 [-1,1]
+    public static final int AIRCRAFT_YAW = 12;       // a = 飞机号，b = 偏航命令 [-1,1]
+    public static final int AIRCRAFT_RESET = 13;     // a = 飞机号，b/c 忽略
 
     /** 投递时刻的步号（中枢时间源）；物理按序消费，确定性从这条线开始。 */
     public long tick;

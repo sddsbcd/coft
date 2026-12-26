@@ -35,7 +35,7 @@ aircraft-physics/
     gear/                       起落架接口（P2 实现）
     aircraft/                   Spec/State/6DOF/Dynamics/Trim/Checkpoint
     io/                         aircraft 包与 aero_surface/气动表装载（P0 直接读目录）
-    unit/                       AircraftPhysicsUnit，接 Hub（P0 后）
+    unit/                       AircraftSnapshot、AircraftPhysicsUnit（P0 适配器初版）
   test/coft/flight/             纯 Java headless 自检入口
   tools/build.sh                编译 core/test
   tools/run_tests.sh            运行 headless 自检
@@ -218,7 +218,10 @@ coft.flight.core (零 coft 依赖)
 - 输入命令只经 Hub 的命令通道进入 unit；unit 不直接读 UI 或网络。
 - unit 是飞机物理的唯一写者；渲染/测试只读快照。
 - 快照至少提供：NED 位置、四元数、速度、角速度、空速/迎角、发动机/作动器状态。
-- 初版适配器为 `AircraftPhysicsUnit extends PhysicsUnit`，具体 Hub 接线在 P0 通过后做；P0 先做可脱离 Hub 的 headless 动力学核心。
+- 初版适配器已落地：`AircraftPhysicsUnit extends PhysicsUnit`（name=`aircraft`，budget=1ms，`step(tick)` 每 tick 推进 `AircraftSimulation` 一次）。
+- Hub 命令号追加在 `coft.loop.Command` 末尾：`AIRCRAFT_THROTTLE=9`、`AIRCRAFT_PITCH=10`、`AIRCRAFT_ROLL=11`、`AIRCRAFT_YAW=12`、`AIRCRAFT_RESET=13`；`a` 为飞机编号，油门/三轴命令 `b` 分别钳到 `[0,1]`/`[-1,1]`（NaN 视为 0）。`accept(Command)` 只消费匹配编号的飞机命令并返回 true。
+- 快照用可复用的 `AircraftSnapshot`：NED 位置/速度、四元数、机体角速度、空速、迎角/侧滑角、最后锁存命令、控制面偏角及 Hub/仿真 tick；由 `copySnapshot(out)` 一次填满，热路径不分配对象。
+- 适配器本身不读 UI/网络/时钟；`PhysicsWorker` 的命令消费分发和 `Snapshot` 发布槽位仍需接入（当前 Hub 的 `Snapshot` 仍只有车辆字段）。
 
 ## 构建与测试
 
@@ -245,4 +248,4 @@ coft.flight.core (零 coft 依赖)
 - 无起落架/地面接触、无损伤/武器联动、无失速表（P1）。
 - P0 的简单推力表不等同于真实活塞/喷气发动机；C172 数据到位后再标定。
 - 跨设备/跨 JDK 的逐位一致性不在 P0 范围内；如需要，后续再选 StrictMath 或定点。
-- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py` 与 `AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准；当前全套 headless 测试 26 项通过（含 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0），C172 性能实测约 0.16 ms mean、0.17 ms p99、热路径 0 分配（10000 ticks）。剩 Hub 接线与 P1 项。
+- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、`AircraftPhysicsUnit`/`AircraftSnapshot` 初版适配器、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py` 与 `AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准；当前全套 headless 测试 26 项通过（含 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0），C172 性能实测约 0.16 ms mean、0.17 ms p99、热路径 0 分配（10000 ticks）。剩 PhysicsWorker/Hub 路由与快照槽位接线、unit 接口测试及 P1 项。
