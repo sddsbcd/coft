@@ -1,6 +1,6 @@
 # COFT 飞机物理架构（P0）
 
-状态：2026-12-26 P0 已验收（30 项测试门全绿），结构审查完成；cell/blocker 数据、大气、6DOF、RK4、气动表、基础气动 solver、简单推进、控制/作动器、配平、`SimpleWakeModel`/遮挡、`AircraftSimulation` 无渲染闭环与 checkpoint、正式 C172 内容包、性能基准、aircraft-only 的 `AircraftPhysicsWorker`/`AircraftSnapshotSlot`、worker/槽测试及 C172 60s（3600 tick）双跑确定性测试均已完成；混合世界与 P1 项留后。主体方向按 person 的“载具自定义包 + 方格纸切表面/前格影响后格/厚块挡风”。
+状态：2026-12-26 P0 已验收（31 项测试全绿），结构审查完成；cell/blocker 数据、大气、6DOF、RK4、气动表、基础气动 solver、简单推进、控制/作动器、配平、`SimpleWakeModel`/遮挡、`AircraftSimulation` 无渲染闭环与 checkpoint、正式 C172 内容包、性能基准、`AircraftPhysicsWorker`/`AircraftSnapshotSlot`、worker/槽测试及 C172 60s（3600 tick）双跑确定性测试均已完成；Hub 独立模块通道（`ModuleChannel`、独立命令环/快照槽）及模块路由/混合世界测试已实现。根 `PhysicsWorker`/渲染端的多模块合并、看门狗与快照转换层以及 P1 项留后。主体方向按 person 的“载具自定义包 + 方格纸切表面/前格影响后格/厚块挡风”。
 
 ## 目标
 
@@ -221,19 +221,20 @@ coft.flight.core (零 coft 依赖)
 - 初版适配器已落地：`AircraftPhysicsUnit extends PhysicsUnit`（name=`aircraft`，budget=1ms，`step(tick)` 每 tick 推进 `AircraftSimulation` 一次）。
 - Hub 命令号追加在 `coft.loop.Command` 末尾：`AIRCRAFT_THROTTLE=9`、`AIRCRAFT_PITCH=10`、`AIRCRAFT_ROLL=11`、`AIRCRAFT_YAW=12`、`AIRCRAFT_RESET=13`；`a` 为飞机编号且必须严格等于该 unit 的整数编号（非整数/NaN 不接收），油门/三轴命令 `b` 分别钳到 `[0,1]`/`[-1,1]`（NaN 视为 0）。`accept(Command)` 只消费匹配编号的飞机命令并返回 true。
 - 快照用可复用的 `AircraftSnapshot`：NED 位置/速度、四元数、机体角速度、空速、迎角/侧滑角、最后锁存命令、控制面偏角及 Hub/仿真 tick；由 `copySnapshot(out)` 一次填满，热路径不分配对象。
-- 适配器本身不读 UI/网络/时钟。按紫晶选定的 A 方案，模块内提供 aircraft-only 的 `AircraftPhysicsWorker`（跟 `Hub.step()` 追步、消费 `Hub.commands()`、发布飞机快照）和 seqlock 双缓冲槽 `AircraftSnapshotSlot`（`publish(src)` / `readInto(dst)`，读撕裂返回 false，写侧只有一个）。它们的 headless 入口是 `pumpTo(target)` 与 `drainCommands()`；线程循环只是 `pumpTo` 的轮询外壳。
-- 当前 worker 是命令环的唯一消费者，只能用于 aircraft-only 世界；它不修改也不依赖根项目 `PhysicsWorker`/`Snapshot`。混合世界（B 方案）要等 P0 之后单独改根构建与 `PhysicsWorker`。
+- 适配器本身不读 UI/网络/时钟。模块内提供 `AircraftPhysicsWorker`（跟 `Hub.step()` 追步、消费自己的命令环、发布飞机快照）和 seqlock 双缓冲槽 `AircraftSnapshotSlot`（`publish(src)` / `readInto(dst)`，读撕裂返回 false，写侧只有一个）。它们的 headless 入口是 `pumpTo(target)` 与 `drainCommands()`；线程循环只是 `pumpTo` 的轮询外壳。
+- 混合世界接线：`ModuleChannel ch = AircraftPhysicsWorker.registerChannel(hub)` 在 Hub 上注册 `aircraft` 模块（认领命令 kind 9–13），然后 `new AircraftPhysicsWorker(hub, unit, ch)`；坦克 `PhysicsWorker` 继续用 `Hub.commands()`，飞机命令由 `Hub.submit(kind, a, b, c)` 按模块 `accepts` 路由到独立命令环，两边共用同一个 Hub 步号，各有自己的命令环和快照槽。旧的二参构造 `AircraftPhysicsWorker(hub, unit)` 仍消费 `Hub.commands()`，只适用于 aircraft-only 世界。
+- Hub 的模块通道/路由已实现，但根 `PhysicsWorker`、渲染端合并、多模块看门狗与快照转换层仍未接入；`AircraftPhysicsWorker` 不修改也不依赖根项目 `PhysicsWorker`/`Snapshot`。
 - worker 每个 tick 先排空命令再 `unit.step(tick)`；`pumpTo` 最多追 `Hub.MAX_CATCHUP` 步，追不上记入 `lagSteps`，不会灌大物理步；每个非空 pump 结束后复制并发布一次快照。`AIRCRAFT_RESET` 在 tick 开始时生效，随后同一 tick 仍推进一次（复位后直接观察会得到 `simulationTick=1` 和约 1/60s 的重力落速）。
-- 测试接口约定：`AircraftSnapshotSlot(int controlSurfaceCount)`；`long publish(AircraftSnapshot src)`（长度不符抛 `IllegalArgumentException`，成功返回偶数 seq）；`boolean readInto(AircraftSnapshot dst)`（首次发布前/发布中返回 false，成功返回 true；dst 长度不符抛异常）；`AircraftSnapshot newSnapshot()`；`boolean hasValue()`；`long seq()/publishes()/okReads()/staleReads()`；`String report()`。`AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit)`；`long pumpTo(long target)`；`int drainCommands()`；`AircraftSnapshotSlot snapshotSlot()`；`AircraftPhysicsUnit unit()`；`long step()/executedSteps()/lagSteps()/pumpRounds()/commandsAccepted()/commandsIgnored()`；`void start()/start(String)/stop()`；`boolean awaitStop(long ms)/isRunning()`；`Throwable crash()`。
+- 测试接口约定：`AircraftSnapshotSlot(int controlSurfaceCount)`；`long publish(AircraftSnapshot src)`（长度不符抛 `IllegalArgumentException`，成功返回偶数 seq）；`boolean readInto(AircraftSnapshot dst)`（首次发布前/发布中返回 false，成功返回 true；dst 长度不符抛异常）；`AircraftSnapshot newSnapshot()`；`boolean hasValue()`；`long seq()/publishes()/okReads()/staleReads()`；`String report()`。`AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit)`、`AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit, ModuleChannel channel)`、`AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit, CommandRing inbox)`、`static ModuleChannel registerChannel(Hub hub)`；`static boolean AircraftPhysicsUnit.isAircraftCommandKind(int kind)`；`long pumpTo(long target)`；`int drainCommands()`；`AircraftSnapshotSlot snapshotSlot()`；`AircraftPhysicsUnit unit()`；`long step()/executedSteps()/lagSteps()/pumpRounds()/commandsAccepted()/commandsIgnored()`；`void start()/start(String)/stop()`；`boolean awaitStop(long ms)/isRunning()`；`Throwable crash()`。Hub 侧注册校验、路由优先级、默认环兜底、失败分支及混合世界由 `HubModuleIntegrationTest` 覆盖。
 
 ## 构建与测试
 
-- `aircraft-physics/tools/build.sh`：编译 `src` 和 `test`，输出到模块内 `out/` 或临时目录；额外显式带入 `coft.config.Json`、`coft.content.Manifest`、`coft.loop.Command`/`CommandRing`/`Hub`/`PhysicsUnit`，并用 `-sourcepath /home/coft/src` 解析 Hub 的只读传递依赖（不写根项目）。
+- `aircraft-physics/tools/build.sh`：编译 `src` 和 `test`，输出到模块内 `out/` 或临时目录；额外显式带入 `coft.config.Json`、`coft.content.Manifest`、`coft.loop.Command`/`CommandRing`/`Hub`/`PhysicsUnit`，并用 `-sourcepath /home/coft/src` 解析 Hub 的只读传递依赖（不写根项目）。`ModuleChannel` 由同一 sourcepath 带入。
 - `aircraft-physics/tools/run_tests.sh`：运行纯 Java headless 测试。
 - 测试分层：
   - core 测试：不依赖 coft 主工程；
   - content 测试：读测试夹具/正式包；
-  - loop 集成测试：单独一层，之后接入 `_selftests`/Hub。
+  - loop 集成测试：单独一层；unit/worker/槽测试已覆盖飞机自身闭环，`HubModuleIntegrationTest` 覆盖模块注册/路由/命令隔离/独立快照/共享 Hub tick。
 - P0 测试门（与紫晶对齐）：
   - 真空自由落体/抛体符合解析解；无力矩刚体角动量守恒；四元数范数误差 < 1e-9；±90° 俯仰无奇异；
   - 对称飞行无侧滑；控制面阶跃响应符号正确、短期不发散；
@@ -251,4 +252,4 @@ coft.flight.core (零 coft 依赖)
 - 无起落架/地面接触、无损伤/武器联动、无失速表（P1）。
 - P0 的简单推力表不等同于真实活塞/喷气发动机；C172 数据到位后再标定。
 - 跨设备/跨 JDK 的逐位一致性不在 P0 范围内；如需要，后续再选 StrictMath 或定点。
-- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、`AircraftPhysicsUnit`/`AircraftSnapshot`、aircraft-only `AircraftPhysicsWorker`/`AircraftSnapshotSlot`、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py`、`AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准，以及 worker/槽/命令消费/快照发布测试；当前全套 headless 测试 30 项通过（含 `C172DeterminismTest` 同初始状态 + 同 60Hz 命令序列跑满 60s/3600 tick 的双跑逐 tick 摘要/终点逐位一致，以及 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0）。性能基准按 3×10k tick 合并池统计（CPU 时间门 mean≤0.2ms、p99≤0.5ms，10k warmup + 1k settle，p99 抖动最多重试 3 次并记录 attempt），实测约 0.16ms CPU mean、0.17–0.18ms CPU p99、稳态 alloc≈0.039 B/tick（<1 B/tick 门；重跑以 `bench_aircraft.sh` 的 attempt 输出为准）。P0 验收测试门已全部覆盖；混合世界接线明确推到 P0 后，P1 项另行排期。
+- 当前已完成 Vec3/Quat、cell/blocker 数据与装载、大气、刚体 6DOF/RK4、气动表与包内表引用校验、基础气动 solver（cell 升阻力/力矩、控制面、blocker 投影阻力）、简单推力、控制状态/作动器、flight.json/AircraftSpec 接入与包加载校验、`SimpleWakeModel` 的预计算尾流/遮挡实现、`TrimSolver` 静态配平、`AircraftSimulation` 60Hz×4 子步闭环及 checkpoint、`AircraftPhysicsUnit`/`AircraftSnapshot`、`AircraftPhysicsWorker`/`AircraftSnapshotSlot`、Hub 独立模块通道与飞机命令路由、正式 C172 内容包（42 cells/1 blocker/280 wake pairs/3 shadow pairs，机翼 5° 上反角）、`tools/gen_cells.py`、`AircraftPerformanceTest`/`bench_aircraft.sh` 性能基准，以及 worker/槽/命令消费/快照发布与 Hub 模块集成测试；当前全套 headless 测试 31 项通过（含 `C172DeterminismTest` 同初始状态 + 同 60Hz 命令序列跑满 60s/3600 tick 的双跑逐 tick 摘要/终点逐位一致，以及 60s/5min 配平漂移：5min altDrift≈-0.0002m、speedDrift≈0）。性能基准按 3×10k tick 合并池统计（CPU 时间门 mean≤0.2ms、p99≤0.5ms，10k warmup + 1k settle，p99 抖动最多重试 3 次并记录 attempt），实测约 0.16ms CPU mean、0.17–0.18ms CPU p99、稳态 alloc≈0.039 B/tick（<1 B/tick 门；重跑以 `bench_aircraft.sh` 的 attempt 输出为准）。根自检 26/26 通过。P0 验收测试门已全部覆盖；根 `PhysicsWorker`/渲染端多模块合并、看门狗与快照转换层仍未接入，P1 项另行排期。

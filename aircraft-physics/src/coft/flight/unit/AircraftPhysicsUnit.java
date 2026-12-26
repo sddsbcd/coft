@@ -54,6 +54,18 @@ public final class AircraftPhysicsUnit extends PhysicsUnit {
         return aircraftIndex;
     }
 
+    /** 飞机命令 kind 是否由飞机模块消费（与具体 aircraftIndex 无关）。 */
+    public static boolean isAircraftCommandKind(int kind) {
+        return switch (kind) {
+            case Command.AIRCRAFT_THROTTLE,
+                 Command.AIRCRAFT_PITCH,
+                 Command.AIRCRAFT_ROLL,
+                 Command.AIRCRAFT_YAW,
+                 Command.AIRCRAFT_RESET -> true;
+            default -> false;
+        };
+    }
+
     /** 仅集成/配平初始化用：非测试代码应优先走 {@link #accept(Command)}。 */
     public AircraftSimulation simulation() {
         return simulation;

@@ -1,6 +1,8 @@
 package coft.loop;
 
 import java.util.Locale;
+import java.util.Arrays;
+import java.util.function.IntPredicate;
 import java.util.concurrent.locks.LockSupport;
 
 /**
@@ -26,6 +28,8 @@ public final class Hub {
     public static final String THREAD_NAME = "COFT-Hub";
 
     private final CommandRing commands = new CommandRing();
+    /** 注册的物理模块命令通道；只读数组写入后整体发布，投递路径无锁。 */
+    private volatile ModuleChannel[] modules = new ModuleChannel[0];
     private final SnapshotSlot snapOut = new SnapshotSlot();
     private final Snapshot mirror = new Snapshot();     // 中枢自己留一份，供状态机使用（不外发）
     private final Watchdog watchdog = new Watchdog();   // T3 看门狗（PLAN-THREAD §4）
@@ -125,13 +129,68 @@ public final class Hub {
 
     // ---- 三条通道的对外口子 ----
 
-    /** 任意线程可调用：投递一条命令（非阻塞，满则丢并返回 false）。 */
+    /**
+     * 任意线程可调用：投递一条命令（非阻塞，满则丢并返回 false）。
+     * 先按模块注册的 accepts 谓词路由到模块命令环；没有模块认领时进入默认（车辆）命令环。
+     */
     public boolean submit(int kind, float a, float b, float c) {
+        ModuleChannel[] ms = modules;
+        for (ModuleChannel m : ms) {
+            if (m.accepts(kind)) {
+                return m.submit(kind, a, b, c);
+            }
+        }
         return commands.push(step, kind, a, b, c);
     }
 
+    /** 默认命令环：兼容旧调用；注册模块后，认领了 kind 的命令不会进入这里。 */
     public CommandRing commands() {
         return commands;
+    }
+
+    /**
+     * 注册一个物理模块并返回它的独立命令通道。必须在开始投递该类模块命令前注册。
+     * 模块只共享 Hub 的步号/时间源；worker、快照和生命周期由模块自己负责。
+     */
+    public synchronized ModuleChannel registerModule(String name, IntPredicate acceptsCommand) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("模块名不许为空");
+        }
+        if (acceptsCommand == null) {
+            throw new IllegalArgumentException("acceptsCommand 不许为空");
+        }
+        ModuleChannel[] cur = modules;
+        for (ModuleChannel m : cur) {
+            if (m.name().equals(name)) {
+                throw new IllegalArgumentException("模块名重复: " + name);
+            }
+        }
+        ModuleChannel created = new ModuleChannel(this, name, acceptsCommand);
+        ModuleChannel[] next = Arrays.copyOf(cur, cur.length + 1);
+        next[cur.length] = created;
+        modules = next;
+        return created;
+    }
+
+    /** 按名字找已注册模块；没有返回 null。 */
+    public ModuleChannel module(String name) {
+        for (ModuleChannel m : modules) {
+            if (m.name().equals(name)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /** 当前已注册模块的通道快照（只读数组副本，按注册顺序）。 */
+    public ModuleChannel[] modules() {
+        return modules.clone();
+    }
+
+    /** 显式投递到指定模块；模块不存在或命令 kind 不被该模块接受时返回 false。 */
+    public boolean submitTo(String moduleName, int kind, float a, float b, float c) {
+        ModuleChannel m = module(moduleName);
+        return m != null && m.accepts(kind) && m.submit(kind, a, b, c);
     }
 
     /** 给渲染/物理的发布槽（渲染只读；物理写）。 */

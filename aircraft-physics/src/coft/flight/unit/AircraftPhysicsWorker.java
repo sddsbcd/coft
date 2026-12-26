@@ -3,22 +3,24 @@ package coft.flight.unit;
 import coft.loop.Command;
 import coft.loop.CommandRing;
 import coft.loop.Hub;
+import coft.loop.ModuleChannel;
 
 /**
- * aircraft-only 的物理 worker：跟随 {@link Hub#step()} 推进
- * {@link AircraftPhysicsUnit}，从 {@link Hub#commands()} 消费命令，并把状态发布到
- * {@link AircraftSnapshotSlot}。
+ * 飞机物理 worker：跟随 {@link Hub#step()} 推进 {@link AircraftPhysicsUnit}，
+ * 从自己的命令环消费命令，并把状态发布到 {@link AircraftSnapshotSlot}。
  *
- * <p>它与 coft 根项目的 {@code PhysicsWorker} 互不依赖，根构建保持不变。
- * 注意：一个 {@link Hub} 只有一个命令环和一个快照槽；本 worker 是命令环的消费者，
- * 因此当前只能用于 aircraft-only 世界，不能与坦克 PhysicsWorker 共用同一个 Hub。
- * 混合世界接线（B 方案）留到 P0 之后。</p>
+ * <p>混合世界接线：先 {@code ModuleChannel ch = AircraftPhysicsWorker.registerChannel(hub);}
+ * 再 {@code new AircraftPhysicsWorker(hub, unit, ch)}；坦克 PhysicsWorker 继续使用
+ * {@link Hub#commands()}，飞机命令由 Hub 按 kind 路由到飞机通道，两边共用同一个
+ * Hub 步号但各用各的命令环和快照槽。旧的二参构造仍走 {@link Hub#commands()}，
+ * 仅用于 aircraft-only 世界。</p>
  *
  * <p>测试可直接调用 {@link #pumpTo(long)}（同步追步，不启动线程）和
  * {@link #drainCommands()}（排空当前命令环）；线程循环只是 pumpTo 的轮询外壳。</p>
  */
 public final class AircraftPhysicsWorker {
     public static final String THREAD_NAME = "COFT-Aircraft-Physics";
+    public static final String MODULE_NAME = "aircraft";
     private static final long POLL_NS = 200_000L;
 
     private final Hub hub;
@@ -39,17 +41,55 @@ public final class AircraftPhysicsWorker {
     private volatile Throwable crash;
 
     public AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit) {
+        this(hub, unit, defaultInbox(hub));
+    }
+
+    /** 混合世界：使用 Hub 注册的飞机模块命令通道。 */
+    public AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit, ModuleChannel channel) {
+        this(hub, unit, channelInbox(channel));
+    }
+
+    /** 显式指定命令环；供构建/测试组合使用。 */
+    public AircraftPhysicsWorker(Hub hub, AircraftPhysicsUnit unit, CommandRing inbox) {
         if (hub == null) {
             throw new IllegalArgumentException("hub 不能为 null");
         }
         if (unit == null) {
             throw new IllegalArgumentException("unit 不能为 null");
         }
+        if (inbox == null) {
+            throw new IllegalArgumentException("inbox 不能为 null");
+        }
         this.hub = hub;
         this.unit = unit;
-        this.inbox = hub.commands();
+        this.inbox = inbox;
         this.outbox = new AircraftSnapshotSlot(unit.controlSurfaceCount());
         this.staging = new AircraftSnapshot(unit.controlSurfaceCount());
+    }
+
+    private static CommandRing defaultInbox(Hub hub) {
+        if (hub == null) {
+            throw new IllegalArgumentException("hub 不能为 null");
+        }
+        return hub.commands();
+    }
+
+    private static CommandRing channelInbox(ModuleChannel channel) {
+        if (channel == null) {
+            throw new IllegalArgumentException("channel 不能为 null");
+        }
+        return channel.commands();
+    }
+
+    /**
+     * 在 Hub 上注册飞机模块：只有飞机命令 kind 会进入飞机通道，坦克命令仍走默认环。
+     * 当前命令 kind 不区分多架飞机，因此一个 Hub 只注册一个飞机模块。
+     */
+    public static ModuleChannel registerChannel(Hub hub) {
+        if (hub == null) {
+            throw new IllegalArgumentException("hub 不能为 null");
+        }
+        return hub.registerModule(MODULE_NAME, AircraftPhysicsUnit::isAircraftCommandKind);
     }
 
     public Hub hub() {
