@@ -10,7 +10,11 @@ package loading.
 - Geometry uses approximate public Cessna 172P figures: wing area 16.2 m²,
   span 11.0 m, and a conventional tail/fin layout. The wing is split into
   28 spanwise cells, the horizontal tail into 10 cells, and the fin into 4
-  cells (42 cells total).
+  cells (42 cells total). Each wing panel carries about 5° of upper
+  dihedral (the cell normal and span axes are rotated about the local
+  forward axis). This is a P0 stability estimate for sideslip-roll
+  coupling, not surveyed rigging geometry; it removed the slow lateral
+  divergence seen in the five-minute trim drift test.
 - Mass is 1043 kg (about 2300 lb, a typical loaded weight), and the inertia
   values (1288 / 1825 / 2668 kg·m²) are engineering estimates in the
   expected C172P range. They are not measured for a specific airframe.
@@ -37,7 +41,7 @@ separate. There is no official POH data file bundled here.
   trailing-edge-up and produces a nose-up pitch moment in this P0 model).
 - `aileron` on the outer three wing strips per side (`ROLL`; positive command
   rolls right by increasing left-wing lift and reducing right-wing lift).
-- `rudder` on the two fin cells (`YAW`; positive command yaws right).
+- `rudder` on all four fin cells (`YAW`; positive command yaws right).
 
 Flap and gear commands are accepted by `PilotCommand` but are not connected
 to surfaces in P0.

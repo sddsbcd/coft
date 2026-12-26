@@ -14,7 +14,7 @@ import math
 from pathlib import Path
 
 
-def wing_cells() -> list[dict]:
+def wing_cells(dihedral_deg: float = 5.0) -> list[dict]:
     cells = []
     half_span = 5.5
     strips_per_side = 14
@@ -23,7 +23,15 @@ def wing_cells() -> list[dict]:
     chord = area / strip_width
     incidence = 0.05
     ci, si = math.cos(incidence), math.sin(incidence)
+    dihedral = math.radians(dihedral_deg)
     for side, sign in (("l", -1.0), ("r", 1.0)):
+        # Rotate the flat wing triad (forward, normal, span) about the local
+        # forward axis so each wingtip is raised.  n' = n*cos(d) + s*sin(d),
+        # s' = s*cos(d) - n*sin(d), with d = -sign*dihedral.
+        d = -sign * dihedral
+        cd, sd = math.cos(d), math.sin(d)
+        normal = (-si * cd, sd, -ci * cd)
+        span = (si * sd, cd, ci * sd)
         for i in range(strips_per_side):
             y = sign * (i + 0.5) * strip_width
             cell = {
@@ -34,8 +42,8 @@ def wing_cells() -> list[dict]:
                 "chord": round(chord, 6),
                 "span": round(strip_width, 6),
                 "forward": [round(ci, 9), 0.0, round(-si, 9)],
-                "normal": [round(-si, 9), 0.0, round(-ci, 9)],
-                "spanAxis": [0.0, 1.0, 0.0],
+                "normal": [round(normal[0], 9), round(normal[1], 9), round(normal[2], 9)],
+                "spanAxis": [round(span[0], 9), round(span[1], 9), round(span[2], 9)],
                 "thickness": round(chord * 0.12, 6),
                 "tableId": "wing",
                 "emitterGroup": "wing",
@@ -113,7 +121,7 @@ def fin_cells() -> list[dict]:
     return cells
 
 
-def surface() -> dict:
+def surface(dihedral_deg: float = 5.0) -> dict:
     blockers = [
         {
             "id": "fuselage",
@@ -125,7 +133,7 @@ def surface() -> dict:
             "cd": 0.45,
         }
     ]
-    return {"cells": wing_cells() + tail_cells() + fin_cells(), "blockers": blockers}
+    return {"cells": wing_cells(dihedral_deg) + tail_cells() + fin_cells(), "blockers": blockers}
 
 
 def main() -> None:
@@ -134,11 +142,13 @@ def main() -> None:
         Path(__file__).resolve().parent.parent.parent / "aircraft" / "c172" / "aero_surface.json"
     )
     parser.add_argument("--out", type=Path, default=default_out)
+    parser.add_argument("--dihedral-deg", type=float, default=5.0)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(surface(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    cells = surface()["cells"]
-    print(f"wrote {args.out} ({len(cells)} cells, {len(surface()['blockers'])} blockers)")
+    data = surface(args.dihedral_deg)
+    args.out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {args.out} ({len(data['cells'])} cells, {len(data['blockers'])} blockers, "
+          f"dihedral={args.dihedral_deg} deg)")
 
 
 if __name__ == "__main__":
