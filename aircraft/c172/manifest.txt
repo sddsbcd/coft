@@ -1,0 +1,4 @@
+# P0 Cessna 172P-like aircraft package. See README.md for sources and limits.
+kind = aircraft
+id = c172
+name = Cessna 172P (P0)

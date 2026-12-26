@@ -1,0 +1,12 @@
+{
+  "massKg": 1043.0,
+  "inertia": {"ixx": 1288.0, "iyy": 1825.0, "izz": 2668.0},
+  "engines": [
+    {"id": "prop", "r": [0.5, 0.0, 0.0], "direction": [1.0, 0.0, 0.0], "maxThrustN": 2400.0}
+  ],
+  "controls": [
+    {"id": "elevator", "axis": "PITCH", "minRad": -0.35, "maxRad": 0.35, "rateRadPerSec": 1.2},
+    {"id": "aileron", "axis": "ROLL", "minRad": -0.25, "maxRad": 0.25, "rateRadPerSec": 1.5},
+    {"id": "rudder", "axis": "YAW", "minRad": -0.35, "maxRad": 0.35, "rateRadPerSec": 1.2}
+  ]
+}

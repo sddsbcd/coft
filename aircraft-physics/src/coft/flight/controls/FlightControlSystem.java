@@ -57,6 +57,49 @@ public final class FlightControlSystem implements ControlDeflections {
     }
 
     /**
+     * 直接跳到命令对应的目标偏角，不经过速率限制。
+     * 仅用于配平/初始状态初始化；正常步进请用 {@link #update(PilotCommand, double)}。
+     */
+    public void snapToCommand(PilotCommand command) {
+        if (command == null) {
+            throw new IllegalArgumentException("command 不能为 null");
+        }
+        for (int i = 0; i < specs.length; i++) {
+            ControlSurfaceSpec spec = specs[i];
+            positions[i] = spec.targetRad(command.axisValue(spec.axis()));
+        }
+    }
+
+    /** 把当前偏角复制到 out（按 surfaces() 的顺序）；out 长度必须匹配。 */
+    public void copyPositionsTo(double[] out) {
+        if (out == null) {
+            throw new IllegalArgumentException("out 不能为 null");
+        }
+        if (out.length != positions.length) {
+            throw new IllegalArgumentException("控制面数量不匹配: " + out.length
+                    + " != " + positions.length);
+        }
+        System.arraycopy(positions, 0, out, 0, positions.length);
+    }
+
+    /** 从 in（按 surfaces() 的顺序）恢复偏角；所有值必须有限，先校验再写入。 */
+    public void restorePositions(double[] in) {
+        if (in == null) {
+            throw new IllegalArgumentException("in 不能为 null");
+        }
+        if (in.length != positions.length) {
+            throw new IllegalArgumentException("控制面数量不匹配: " + in.length
+                    + " != " + positions.length);
+        }
+        for (int i = 0; i < in.length; i++) {
+            if (!Double.isFinite(in[i])) {
+                throw new IllegalArgumentException("控制面偏角必须是有限数: " + in[i]);
+            }
+        }
+        System.arraycopy(in, 0, positions, 0, positions.length);
+    }
+
+    /**
      * 按 command 更新目标，dt 内以各控制面的速率上限向目标移动。
      * dt 必须有限且 >= 0；command 不能为 null。
      */

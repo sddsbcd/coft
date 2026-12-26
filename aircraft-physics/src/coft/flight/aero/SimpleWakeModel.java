@@ -33,12 +33,15 @@ public final class SimpleWakeModel implements WakeModel {
     private final int[] shadowCell;
     private final double[] shadowFactor;
 
+    private final double[] emitterBase;
+
     public SimpleWakeModel(AeroSurface surface) {
         if (surface == null) {
             throw new IllegalArgumentException("surface 不能为 null");
         }
         List<AeroCell> cells = surface.cells();
         int n = cells.size();
+        this.emitterBase = new double[n];
 
         List<Integer> wpE = new ArrayList<>();
         List<Integer> wpR = new ArrayList<>();
@@ -147,38 +150,44 @@ public final class SimpleWakeModel implements WakeModel {
                            double[] dynamicPressureScaleOut) {
         boolean modified = false;
 
-        for (int p = 0; p < wakePairCount; p++) {
-            int e = wakeEmitter[p];
-            int r = wakeReceiver[p];
+        // Per-emitter factor independent of the receiver pair. The lift
+        // direction normalization cancels |L|, so only the base lift vector
+        // and the scalar 2*|v|/(pi*q) are needed per pair.
+        int n = baseDynamicPressurePa.length;
+        for (int e = 0; e < n; e++) {
             int eo = 3 * e;
-            int ro = 3 * r;
-
             double vx = baseVelocityBody[eo];
             double vy = baseVelocityBody[eo + 1];
             double vz = baseVelocityBody[eo + 2];
             double speed2 = vx * vx + vy * vy + vz * vz;
             double q = baseDynamicPressurePa[e];
-            if (!(speed2 > 0.0) || !(q > 0.0)) {
-                continue;
+            double base = 0.0;
+            if (speed2 > 0.0 && q > 0.0) {
+                double lx = baseLiftBodyN[eo];
+                double ly = baseLiftBodyN[eo + 1];
+                double lz = baseLiftBodyN[eo + 2];
+                if (lx * lx + ly * ly + lz * lz > 1e-24) {
+                    double value = 2.0 * Math.sqrt(speed2) / (Math.PI * q);
+                    if (Double.isFinite(value)) {
+                        base = value;
+                    }
+                }
             }
+            emitterBase[e] = base;
+        }
 
-            double lx = baseLiftBodyN[eo];
-            double ly = baseLiftBodyN[eo + 1];
-            double lz = baseLiftBodyN[eo + 2];
-            double lift = Math.sqrt(lx * lx + ly * ly + lz * lz);
-            if (!(lift > 1e-12)) {
+        for (int p = 0; p < wakePairCount; p++) {
+            int e = wakeEmitter[p];
+            int r = wakeReceiver[p];
+            int eo = 3 * e;
+            int ro = 3 * r;
+            double k = emitterBase[e] * wakeFactor[p];
+            if (!(k > 0.0) || !Double.isFinite(k)) {
                 continue;
             }
-
-            double w = (2.0 * lift * Math.sqrt(speed2) / (Math.PI * q))
-                    * wakeFactor[p];
-            if (!(w > 0.0) || !Double.isFinite(w)) {
-                continue;
-            }
-            double invLift = 1.0 / lift;
-            deltaVelocityBodyOut[ro] += lx * invLift * w;
-            deltaVelocityBodyOut[ro + 1] += ly * invLift * w;
-            deltaVelocityBodyOut[ro + 2] += lz * invLift * w;
+            deltaVelocityBodyOut[ro] += baseLiftBodyN[eo] * k;
+            deltaVelocityBodyOut[ro + 1] += baseLiftBodyN[eo + 1] * k;
+            deltaVelocityBodyOut[ro + 2] += baseLiftBodyN[eo + 2] * k;
             modified = true;
         }
 

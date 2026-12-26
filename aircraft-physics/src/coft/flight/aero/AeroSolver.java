@@ -38,7 +38,9 @@ public final class AeroSolver {
     private final AeroTables tables;
     private final Atmosphere atmosphere;
     private final WakeModel wakeModel;
+    private final AeroCell[] cellArray;
     private final AeroTable[] cellTables;
+    private final AeroBlocker[] blockerArray;
     private final Quat[] blockerOrientations;
     private final boolean hasWake;
     private final int cellCount;
@@ -49,11 +51,15 @@ public final class AeroSolver {
     private final Vec3 blockerFlowBody = new Vec3();
     private final Vec3 blockerFlowBox = new Vec3();
     private final Vec3 forceScratch = new Vec3();
+    private final Vec3 cellForce = new Vec3();
+    private final Vec3 cellMoment = new Vec3();
     private final double[] coeff = new double[3];
 
     private final double[] baseVelocityBody;
     private final double[] baseLiftBodyN;
     private final double[] baseDynamicPressurePa;
+    private final double[] baseCellForce;
+    private final double[] baseCellMoment;
     private final double[] wakeDeltaVelocityBody;
     private final double[] wakeDynamicPressureScale;
 
@@ -69,18 +75,26 @@ public final class AeroSolver {
         this.wakeModel = wakeModel == null ? WakeModel.NONE : wakeModel;
         this.hasWake = this.wakeModel != WakeModel.NONE;
         this.cellCount = surface.cellCount();
+        this.cellArray = new AeroCell[cellCount];
         this.cellTables = new AeroTable[cellCount];
         for (int i = 0; i < cellCount; i++) {
-            cellTables[i] = tables.require(surface.cells().get(i).tableId());
+            cellArray[i] = surface.cells().get(i);
+            cellTables[i] = tables.require(cellArray[i].tableId());
         }
-        this.blockerOrientations = new Quat[surface.blockerCount()];
+        this.blockerArray = new AeroBlocker[surface.blockerCount()];
+        for (int i = 0; i < blockerArray.length; i++) {
+            blockerArray[i] = surface.blockers().get(i);
+        }
+        this.blockerOrientations = new Quat[blockerArray.length];
         for (int i = 0; i < blockerOrientations.length; i++) {
-            AeroBlocker b = surface.blockers().get(i);
+            AeroBlocker b = blockerArray[i];
             blockerOrientations[i] = new Quat(b.qw(), b.qx(), b.qy(), b.qz()).normalize();
         }
         this.baseVelocityBody = new double[3 * cellCount];
         this.baseLiftBodyN = new double[3 * cellCount];
         this.baseDynamicPressurePa = new double[cellCount];
+        this.baseCellForce = new double[3 * cellCount];
+        this.baseCellMoment = new double[3 * cellCount];
         this.wakeDeltaVelocityBody = new double[3 * cellCount];
         this.wakeDynamicPressureScale = new double[cellCount];
     }
@@ -116,12 +130,29 @@ public final class AeroSolver {
         forceBodyN.setZero();
         momentBodyNm.setZero();
         for (int i = 0; i < cellCount; i++) {
-            AeroCell cell = surface.cells().get(i);
+            AeroCell cell = cellArray[i];
             double vx = bodyVelocity.x + omegaCrossX(state, cell) - bodyWind.x;
             double vy = bodyVelocity.y + omegaCrossY(state, cell) - bodyWind.y;
             double vz = bodyVelocity.z + omegaCrossZ(state, cell) - bodyWind.z;
+            cellForce.setZero();
+            cellMoment.setZero();
             accumulateCell(cell, cellTables[i], i, vx, vy, vz, density, 1.0,
-                    ctl, forceBodyN, momentBodyNm, hasWake);
+                    ctl, cellForce, cellMoment, hasWake);
+            forceBodyN.x += cellForce.x;
+            forceBodyN.y += cellForce.y;
+            forceBodyN.z += cellForce.z;
+            momentBodyNm.x += cellMoment.x;
+            momentBodyNm.y += cellMoment.y;
+            momentBodyNm.z += cellMoment.z;
+            if (hasWake) {
+                int k = 3 * i;
+                baseCellForce[k] = cellForce.x;
+                baseCellForce[k + 1] = cellForce.y;
+                baseCellForce[k + 2] = cellForce.z;
+                baseCellMoment[k] = cellMoment.x;
+                baseCellMoment[k + 1] = cellMoment.y;
+                baseCellMoment[k + 2] = cellMoment.z;
+            }
         }
 
         if (hasWake) {
@@ -131,17 +162,29 @@ public final class AeroSolver {
                     baseVelocityBody, baseLiftBodyN, baseDynamicPressurePa,
                     wakeDeltaVelocityBody, wakeDynamicPressureScale);
             if (modified) {
-                forceBodyN.setZero();
-                momentBodyNm.setZero();
                 for (int i = 0; i < cellCount; i++) {
-                    AeroCell cell = surface.cells().get(i);
                     int k = 3 * i;
+                    if (wakeDeltaVelocityBody[k] == 0.0
+                            && wakeDeltaVelocityBody[k + 1] == 0.0
+                            && wakeDeltaVelocityBody[k + 2] == 0.0
+                            && wakeDynamicPressureScale[i] == 1.0) {
+                        continue;
+                    }
+                    AeroCell cell = cellArray[i];
                     double vx = baseVelocityBody[k] + wakeDeltaVelocityBody[k];
                     double vy = baseVelocityBody[k + 1] + wakeDeltaVelocityBody[k + 1];
                     double vz = baseVelocityBody[k + 2] + wakeDeltaVelocityBody[k + 2];
+                    cellForce.setZero();
+                    cellMoment.setZero();
                     accumulateCell(cell, cellTables[i], i, vx, vy, vz, density,
                             wakeDynamicPressureScale[i], ctl,
-                            forceBodyN, momentBodyNm, false);
+                            cellForce, cellMoment, false);
+                    forceBodyN.x += cellForce.x - baseCellForce[k];
+                    forceBodyN.y += cellForce.y - baseCellForce[k + 1];
+                    forceBodyN.z += cellForce.z - baseCellForce[k + 2];
+                    momentBodyNm.x += cellMoment.x - baseCellMoment[k];
+                    momentBodyNm.y += cellMoment.y - baseCellMoment[k + 1];
+                    momentBodyNm.z += cellMoment.z - baseCellMoment[k + 2];
                 }
             }
         }
@@ -242,8 +285,8 @@ public final class AeroSolver {
 
     private void addBlockers(AircraftState state, double density,
                              Vec3 forceOut, Vec3 momentOut) {
-        for (int i = 0; i < surface.blockerCount(); i++) {
-            AeroBlocker b = surface.blockers().get(i);
+        for (int i = 0; i < blockerArray.length; i++) {
+            AeroBlocker b = blockerArray[i];
             double vx = bodyVelocity.x + state.angularVelocityBody.y * b.cz()
                     - state.angularVelocityBody.z * b.cy() - bodyWind.x;
             double vy = bodyVelocity.y + state.angularVelocityBody.z * b.cx()
