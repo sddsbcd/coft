@@ -1,0 +1,10 @@
+{
+  "massKg": 1100.0,
+  "inertia": {"ixx": 1500.0, "iyy": 2000.0, "izz": 3000.0},
+  "engines": [
+    {"id": "prop", "r": [0.0, 0.0, 0.0], "direction": [1.0, 0.0, 0.0], "maxThrustN": 2400.0}
+  ],
+  "controls": [
+    {"id": "elevator", "axis": "PITCH", "minRad": -0.4, "maxRad": 0.4, "rateRadPerSec": 1.5}
+  ]
+}

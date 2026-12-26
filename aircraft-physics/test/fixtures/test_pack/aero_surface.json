@@ -1,0 +1,66 @@
+{
+  "cells": [
+    {
+      "id": "wing_l",
+      "group": "wing",
+      "r": [0.0, -5.0, 0.0],
+      "area": 16.2,
+      "chord": 1.5,
+      "span": 10.8,
+      "forward": [1.0, 0.0, 0.0],
+      "normal": [0.0, 0.0, -1.0],
+      "spanAxis": [0.0, 1.0, 0.0],
+      "thickness": 0.18,
+      "tableId": "wing_linear",
+      "emitterGroup": "wing",
+      "receiverGroup": "tail",
+      "forceOffset": [0.1, 0.0, 0.0]
+    },
+    {
+      "id": "wing_r",
+      "group": "wing",
+      "r": [0.0, 5.0, 0.0],
+      "area": 16.2,
+      "chord": 1.5,
+      "span": 10.8,
+      "forward": [1.0, 0.0, 0.0],
+      "normal": [0.0, 0.0, -1.0],
+      "spanAxis": [0.0, 1.0, 0.0],
+      "thickness": 0.18,
+      "tableId": "wing_linear",
+      "emitterGroup": "wing",
+      "receiverGroup": "tail"
+    },
+    {
+      "id": "elevator",
+      "group": "tail",
+      "r": [-5.0, 0.0, 0.2],
+      "area": 2.0,
+      "chord": 0.8,
+      "span": 3.4,
+      "forward": [1.0, 0.0, 0.0],
+      "normal": [0.0, 0.0, -1.0],
+      "spanAxis": [0.0, 1.0, 0.0],
+      "thickness": 0.1,
+      "tableId": "tail_linear",
+      "emitterGroup": "tail",
+      "receiverGroup": "tail",
+      "controlBinding": {
+        "id": "elevator",
+        "sign": 1.0,
+        "gain": 1.0
+      }
+    }
+  ],
+  "blockers": [
+    {
+      "id": "fuselage",
+      "center": [0.0, 0.0, 0.0],
+      "halfExtents": [3.5, 0.55, 0.65],
+      "orientation": [1.0, 0.0, 0.0, 0.0],
+      "k": 0.7,
+      "L": 2.0,
+      "cd": 0.9
+    }
+  ]
+}
